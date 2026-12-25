@@ -1,0 +1,17 @@
+// Signalement des plantages, sans donnée personnelle ni contenu de projet. Lecture dans la console Firebase, collection « erreurs ».
+const VER='2026-12-25';
+const SV={n:0,seen:new Set,on:()=>LS.get('amd3-suivi',true),
+ // retire adresses, textes entre guillemets et tout ce qui pourrait venir de l'utilisateur
+ clean:s=>String(s||'').replace(/https?:\/\/[^\s)]+\//g,'').replace(/\?[^\s:)]*/g,'').replace(/(["'«`]).{12,}?(["'»`])/g,'"…"').replace(/\S+@\S+\.\S+/g,'…'),
+ // 4096 numéros possibles: une même erreur n'est écrite qu'une fois, et la base ne peut pas être remplie
+ id(s){let h=5381;for(const c of s)h=(h*33^c.charCodeAt(0))>>>0;return(h%4096).toString(16).padStart(3,'0')},
+ send(m,w=''){try{
+  m=SV.clean(m).slice(0,200);w=SV.clean(w).slice(0,300);const k=m+w.split(' ')[0];
+  if(!SV.on()||SV.n>=5||SV.seen.has(k)||!navigator.onLine||location.hostname!=='atelier-maison-3d-lac.vercel.app'&&!window.SVTEST)return;
+  SV.seen.add(k);SV.n++;
+  const s=v=>({stringValue:v}),f={m:s(m),w:s(w),v:s(VER),ecran:s(innerWidth+'x'+innerHeight+(TOUCH?' tactile':'')),t:{integerValue:String(Date.now())}};
+  fetch('https://firestore.googleapis.com/v1/projects/'+CFG.projectId+'/databases/(default)/documents/erreurs?documentId='+SV.id(k+VER)+'&key='+CFG.apiKey,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({fields:f}),keepalive:true}).catch(()=>{});
+ }catch{}}};
+const trace=s=>String(s||'').split('\n').slice(1,4).join(' ');
+addEventListener('error',e=>{if(e.message&&e.filename?.startsWith(location.origin))SV.send(e.message,e.filename.split('/').pop()+':'+e.lineno+':'+e.colno+' '+trace(e.error?.stack))});
+addEventListener('unhandledrejection',e=>{const r=e.reason;if(r?.stack?.includes(location.origin))SV.send('promesse '+r.message,trace(r.stack))});

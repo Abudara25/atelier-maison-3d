@@ -20,6 +20,8 @@ puis ouvre http://localhost:8000
 - `view3d.js` : la vue 3D
 - `courbes.js` : murs, angles et pièces arrondis
 - `aide.js` : visite guidée et aide
+- `corbeille.js` : projets supprimés, gardés 30 jours
+- `suivi.js` : signalement des plantages
 - `app.js` : le plan 2D et les réglages
 - `store.js`, `compte.js` : enregistrement et compte facultatif
 - `firestore.rules` : règles d'accès de la base (copie, à publier dans la console Firebase)
@@ -29,4 +31,15 @@ La configuration Firebase dans `compte.js` est publique par nature : l'accès au
 
 ## Mise en ligne
 
-Chaque envoi sur la branche `main` met le site à jour automatiquement sur Vercel.
+1. Envoyer le changement sur la branche `travail`.
+2. GitHub lance les tests (`.github/workflows/publier.yml`).
+3. Si tout passe, le changement est copié sur `main` et Vercel met le site à jour. Sinon le site ne bouge pas et GitHub prévient par e-mail.
+
+## Tests
+
+    pip install playwright && playwright install chromium
+    python tests/test_site.py
+
+## Plantages signalés
+
+Ils arrivent dans la console Firebase, base Firestore, collection `erreurs`. Une même erreur n'apparaît qu'une fois par version (`VER` dans `suivi.js`).

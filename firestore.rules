@@ -5,7 +5,8 @@ service cloud.firestore {
     match /users/{uid}/projets/{id} {
       allow read, delete: if moi(uid);
       allow create, update: if moi(uid)
-        && request.resource.data.keys().hasOnly(['name', 't', 'area', 'th', 'p', 'by'])
+        && request.resource.data.keys().hasOnly(['name', 't', 'area', 'th', 'p', 'by', 'del'])
+        && request.resource.data.get('del', 0) is number
         && request.resource.data.name is string && request.resource.data.name.size() <= 80
         && request.resource.data.t is number && request.resource.data.area is number
         && request.resource.data.th is string && request.resource.data.th.size() <= 60000
@@ -27,6 +28,16 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['d', 't'])
         && request.resource.data.t is number
         && request.resource.data.d is string && request.resource.data.d.size() <= 900000;
+    }
+    match /erreurs/{id} {
+      allow read, update, delete: if false;
+      allow create: if id.matches('^[0-9a-f][0-9a-f][0-9a-f]$')
+        && request.resource.data.keys().hasOnly(['m', 'w', 'v', 'ecran', 't'])
+        && request.resource.data.m is string && request.resource.data.m.size() <= 200
+        && request.resource.data.w is string && request.resource.data.w.size() <= 300
+        && request.resource.data.v is string && request.resource.data.v.size() <= 20
+        && request.resource.data.ecran is string && request.resource.data.ecran.size() <= 40
+        && request.resource.data.t is number;
     }
   }
 }
