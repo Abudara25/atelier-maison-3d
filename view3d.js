@@ -109,7 +109,7 @@ V3.init=function(cv){
     if(!cut&&!open){s=sh();if(i<P.floors.length-1)holes(s,r.pts,f);const c=add(new T0.ExtrudeGeometry(s,{depth:SLAB-.02,bevelEnabled:false}).rotateX(Math.PI/2),mat('#f3f1ec'),g);c.position.y=Y[i]+f.h+SLAB-.01}}
    let lamps=0;for(const it of f.items){const out=!i&&!roomAt(A,it.x,it.y),st=it.type==='stair',q=itemGroup(it,st?f.h+SLAB:0,cut?1.3-(it.z||0):st&&(i===P.floors.length-1||open)?f.h+SLAB-.02:99);q.userData.y0=out?0:Y[i]+.005;q.position.set(it.x,q.userData.y0+(it.z||0),it.y);g.add(q);if(LAMPS.has(it.type)&&lamps++<8){const l=new T0.PointLight('#ffcf87',0,9,1.6);l.position.set(0,CEIL.has(it.type)?-.05:it.h-.05,0);l.userData.lamp=1;q.add(l)}}
    for(const o of A.outs)for(const p of o)box.expandByPoint(V(p.x,Y[i]+H,p.y))});
-  if(md==='ext'||md==='walk')V3.roofs(Y,G);
+  rz3D(G,Y,upTo);if(md==='ext'||md==='walk')V3.roofs(Y,G);
   if(box.isEmpty())box.set(V(-3,0,-3),V(3,3,3));box.min.y=0;V3.box=box;V3.light();V3.mark();V3.dirty=true};
  let LT=null,acc=0,jit=false;
  // image instantanée pendant les mouvements

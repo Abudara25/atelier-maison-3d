@@ -17,6 +17,7 @@ puis ouvre http://localhost:8000
 - `index.html` : la page et les styles
 - `data.js`, `more.js`, `quotidien.js` : catalogue, matières, tailles, objets au mur
 - `locaux.js` : types de lieux (appartement, bureau, entrepôt, commerce, restaurant), leurs meubles et leurs modèles
+- `reseaux.js` : électricité, eau et évacuations (points, tracés, installation proposée, circuits, matériel)
 - `import.js` : import de meubles 3D (GLB, OBJ, STL, ZIP), de projets Sweet Home 3D et de plans DXF
 - `modeles/` : meubles réalistes Poly Haven (CC0), listés dans `modeles/liste.js`
 - `scan.js`, `app2.js` : lecture d'un plan en photo ou en PDF

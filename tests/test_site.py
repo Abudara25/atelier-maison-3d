@@ -244,6 +244,32 @@ def types_de_lieux(b):
     g.js("setKind('appart')"); assert g.js('F().h') == 2.5 and g.js('P.roof.type') == 'flat'
     return g
 
+def reseaux(b):
+    g = Page(b)
+    for k in ('appart', 'studio', 'bpro', 'resto'):
+        g.js(f"kindOpen('{k}',true);step='net';inspector()"); n0 = g.js('F().items.length')
+        g.button('Proposer l’installation').click(); g.wait(400)
+        assert g.js('rzCheck().filter(x=>x.bad.length).length') == 0, (k, g.js('JSON.stringify(rzCheck().map(x=>[x.name,x.bad]))')); assert g.js("!!findIt('tab')")
+        # rien d'électrique près de la douche, ni dans une porte
+        assert g.js("F().items.filter(i=>i.au&&rzDom(i.type)==='el'&&CAT[i.type][6]).every(i=>wetFar(F(),i)&&F().ops.every(o=>{const w=F().walls.find(w=>w.id===o.wall),q=proj(i,w);return !(o.s<.1&&q.dist<w.t/2+.1&&Math.abs(q.t-o.pos)<o.w/2)}))"), k
+        assert g.js("rzNeeds().C.filter(c=>c.k==='lum').every(c=>c.pts.length<=8)&&rzNeeds().C.filter(c=>c.k==='pri').every(c=>c.pts.length<=12)&&rzNeeds().id>=2")
+        a = g.js('F().items.length'); g.button('Refaire la proposition').click(); g.wait(300); assert g.js('F().items.length') == a, 'refaire ne doit rien empiler'
+        g.button('Eau').click(); g.button('Proposer l’installation').click(); g.wait(400)
+        assert g.js("fixtures().every(x=>['ef','eu','ev'].every((k,j)=>!(k==='ef'?x.w[0]:k==='ev'?x.w[2]===100:x.w[2]&&x.w[2]!==100)||nets(x.f).some(n=>n.k===k&&n.pts.some(p=>hyp(p[0]-x.x,p[1]-x.y)<1.2))))"), k
+        for t in ('Effacer la proposition',): g.button(t).click(); g.button('Oui, effacer').click(); g.wait(300)
+        g.button('Électricité').click(); g.button('Effacer la proposition').click(); g.button('Oui, effacer').click(); g.wait(300); assert g.js('F().items.length') == n0 and g.js('nets(F()).length') == 0
+        g.home()
+    # tracé à la main, sélection, suppression, enregistrement, PDF
+    g.js("kindOpen('appart',true);step='net';RZ.on='eau';inspector()"); g.button('Commencer le tracé').click()
+    at = lambda x, y: g.js(f"(()=>{{const b=c2.getBoundingClientRect();return[({x}-view.x)*view.z+b.left+b.width/2,({y}-view.y)*view.z+b.top+b.height/2]}})()")
+    for q in ((1, 2.5), (4, 2.5), (4, 2.5)): g.p.mouse.click(*at(*q)); g.wait(120)
+    assert g.js('nets(F()).length') == 1 and abs(g.js('nlen(F().nets[0])') - 3) < .06
+    g.button('Terminer').click(); g.p.mouse.click(*at(2.6, 2.5)); g.wait(150); assert g.js("sel&&sel.k") == 'net'
+    g.button('Proposer', False).count(); g.home(); g.p.reload(); g.wait(700); g.p.locator('.pc').first.click(); g.wait(500); assert g.js('nets(F()).length') == 1
+    g.js("autoElec();autoEau();changed()"); g.wait(300); assert g.js('okP(JSON.parse(JSON.stringify(P)))'); n = g.js("pdfBlob().then(b=>b.text()).then(t=>(t.match(/\\/Type\\/Page\\//g)||[]).length)"); assert n >= 6, n
+    g.js("dupFloor()"); g.wait(300); assert g.js('okP(P)') and g.js("(step='net',RZ.on='el',autoElec(),changed(),rzCheck().filter(x=>x.bad.length).length)") == 0
+    return g
+
 def boite_a_idees(b):
     g = Page(b); g.button('Proposer une amélioration').click(); g.button('Envoyer').click(); g.wait(100); assert 'quelques mots' in g.p.inner_text('#idee') and g.reports == []
     g.p.fill('#itxt', 'Ajouter des rideaux & stores ?'); g.button('Envoyer').click(); g.wait(400); assert not g.p.locator('#idee').count()
@@ -265,7 +291,7 @@ def import_projet(b):
     send('abime.sh3d', b'pas un zip'); assert 'abîmée' in g.p.inner_text('#toast')
     return g
 
-TESTS = [types_de_lieux, boite_a_idees, compte_par_mail, plan_construit_tout_seul, import_meuble, bibliotheque, import_projet, catalogue, corbeille_sans_compte, corbeille_avec_compte, compte, meubles, arrondis, murs_a_la_souris, aide_et_visite, plantages, confidentialite]
+TESTS = [reseaux, types_de_lieux, boite_a_idees, compte_par_mail, plan_construit_tout_seul, import_meuble, bibliotheque, import_projet, catalogue, corbeille_sans_compte, corbeille_avec_compte, compte, meubles, arrondis, murs_a_la_souris, aide_et_visite, plantages, confidentialite]
 with sync_playwright() as p:
     b = p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']); failed = 0
     for t in TESTS:
