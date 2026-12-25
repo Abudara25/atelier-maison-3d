@@ -34,8 +34,9 @@ class Page:
     def wait(self, ms=300): self.p.wait_for_timeout(ms)
     def button(self, name, exact=True): return self.p.get_by_role('button', name=name, exact=exact)
     def example(self): self.p.locator('.ex').first.click(); self.wait(900)
-    def zero(self, code=SQUARE): self.p.click('#gozero'); self.wait(300); self.js(f'()=>{{{code}}}'); self.wait(200)
+    def zero(self, code=SQUARE): self.p.click('#gozero'); self.button('Vide, je dessine').click(); self.p.locator('.kc').first.click(); self.wait(300); self.js(f'()=>{{{code}}}'); self.wait(200)
     def home(self): self.p.click('#tohome'); self.wait(300)
+    def delete(self): self.button('Supprimer').click(); self.button('Oui, supprimer').click()
     def cards(self): return self.p.locator('.pc strong').all_inner_texts()
     def login(self): self.p.click('#achome'); self.button('Continuer avec Google').click(); self.wait(1200)
     def logout(self): self.p.click('#achome'); self.button('Me déconnecter').click(); self.wait(900)
@@ -52,25 +53,25 @@ def catalogue(b):
 
 def corbeille_sans_compte(b):
     g = Page(b); g.example(); g.home(); assert len(g.cards()) == 1
-    g.button('Supprimer').click(); g.wait(); assert g.cards() == []
+    g.button('Supprimer').click(); g.p.locator('#ask button', has_text='Annuler').click(); assert len(g.cards()) == 1; g.delete(); g.wait(); assert g.cards() == []
     g.button('Corbeille (1)').click(); g.button('Récupérer').click(); g.wait(); assert len(g.cards()) == 1
     g.p.reload(); g.wait(700); g.p.locator('.pc').first.click(); g.wait(700); assert g.js('F().walls.length') > 4, 'projet récupéré vide'
-    g.home(); g.button('Supprimer').click(); g.wait(); g.p.reload(); g.wait(700); assert g.cards() == []
+    g.home(); g.delete(); g.wait(); g.p.reload(); g.wait(700); assert g.cards() == []
     g.js("()=>{const i=index();for(const k in i)i[k].del-=31*864e5;LS.set('amd3-i',i);return purgeOld()}"); g.wait()
     assert g.js("Object.keys(localStorage).filter(k=>k.startsWith('amd3-p-')).length") == 0, 'plus de 30 jours : doit être effacé'
     return g
 
 def corbeille_avec_compte(b):
     g = Page(b); g.example(); g.home(); g.login(); assert g.online()[0]['del'] == 0
-    name = g.cards()[0]; g.button('Supprimer').click(); g.wait(500); assert g.cards() == [] and g.online()[0]['del'] > 0
+    name = g.cards()[0]; g.delete(); g.wait(500); assert g.cards() == [] and g.online()[0]['del'] > 0
     g.logout(); assert not g.p.locator('.pc').count(); g.login()
     assert g.cards() == [], 'un projet supprimé ne doit pas revenir tout seul'
     g.button('Corbeille (1)').click(); g.button('Récupérer').click(); g.wait(600)
     assert g.cards() == [name] and g.online() == [{'name': name, 'del': 0}]
     # supprimé sans réseau, puis connexion revenue
-    g.js("FAIL='unavailable'"); g.button('Supprimer').click(); g.wait(500); assert g.cards() == [] and g.online()[0]['del'] == 0
+    g.js("FAIL='unavailable'"); g.delete(); g.wait(500); assert g.cards() == [] and g.online()[0]['del'] == 0
     g.js("FAIL=0;syncTrash()"); g.wait(500); assert g.online()[0]['del'] > 0
-    g.button('Corbeille (1)').click(); g.button('Effacer').click(); g.button('Confirmer, effacer pour toujours').click(); g.wait(500); assert g.online() == []
+    g.button('Corbeille (1)').click(); g.button('Effacer').click(); g.button('Oui, effacer').click(); g.wait(500); assert g.online() == []
     return g
 
 def compte(b):
@@ -82,7 +83,7 @@ def compte(b):
     g.js("WHO='u1'"); g.login(); assert len(g.cards()) == 1
     g.p.locator('.pc').first.click(); g.wait(500); g.js("FAIL='resource-exhausted';snap();P.ext='#aabbcc';changed();ST.push()"); g.wait(500)
     assert 'gardé ici' in g.p.inner_text('#stat'); g.js('FAIL=0;ST.retry()'); g.wait(500); assert g.p.inner_text('#stat') == 'Enregistré'
-    g.home(); g.p.click('#achome'); g.button('Supprimer mon compte').click(); g.button('Confirmer', False).click(); g.wait(1200)
+    g.home(); g.p.click('#achome'); g.button('Supprimer mon compte').click(); g.button('Oui, tout supprimer').click(); g.wait(1200)
     assert g.js("Object.keys(JSON.parse(localStorage.FB)).length") == 0
     return g
 
@@ -115,7 +116,7 @@ def murs_a_la_souris(b):
 
 def aide_et_visite(b):
     for opt in ({}, {'viewport': {'width': 390, 'height': 780}, 'has_touch': True, 'is_mobile': True}):
-        g = Page(b, seen=False, **opt); g.p.click('#gozero'); g.p.wait_for_selector('#bul')
+        g = Page(b, seen=False, **opt); g.p.click('#gozero'); g.button('Vide, je dessine').click(); g.p.locator('.kc').first.click(); g.p.wait_for_selector('#bul')
         for _ in range(7): g.button('Suivant').click(); g.wait(100)
         g.button('Commencer').click(); assert g.p.is_hidden('#tour')
         bad = g.js("AID().flatMap(c=>c[1]).map(([t,,go])=>{try{go();document.querySelectorAll('dialog[open]').forEach(d=>d.close())}catch(e){return t+' '+e}}).filter(Boolean)"); assert bad == [], bad
@@ -146,9 +147,9 @@ def compte_par_mail(b):
     g.button('Me déconnecter').click(); g.wait(900); assert g.cards() == []
     g.p.click('#achome'); g.button('Mot de passe oublié').click(); g.wait(); assert 'mail vient de partir' in g.p.inner_text('#amsg')
     g.p.fill('#apass', 'motdepasse1'); g.p.keyboard.press('Enter'); g.wait(1200); assert len(g.cards()) == 1
-    g.p.click('#achome'); g.button('Supprimer mon compte').click(); g.button('Confirmer', False).click(); g.p.fill('#apass', 'faux mot'); g.button('Confirmer', False).click(); g.wait(500)
+    g.p.click('#achome'); g.button('Supprimer mon compte').click(); g.p.fill('#dpass', 'faux mot'); g.button('Oui, tout supprimer').click(); g.wait(500)
     assert 'Rien' in g.p.inner_text('#amsg') and len(g.online()) == 1
-    g.button('Supprimer mon compte').click(); g.button('Confirmer', False).click(); g.p.fill('#apass', 'motdepasse1'); g.button('Confirmer', False).click(); g.wait(1200); assert g.online() == []
+    g.button('Supprimer mon compte').click(); g.p.fill('#dpass', 'motdepasse1'); g.button('Oui, tout supprimer').click(); g.wait(1200); assert g.online() == []
     return g
 
 DESSIN = """([style])=>{const c=document.createElement('canvas');c.width=1100;c.height=800;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,1100,800);
@@ -232,6 +233,17 @@ SH3D = """<?xml version='1.0'?><home version='7000' name='Chez Zoé.sh3d' wallHe
 <wall id='5' level='b' xStart='0' yStart='0' xEnd='600' yEnd='0' height='250' thickness='15' arcExtent='1.5'/><room level='a' name='Salon'><point x='8' y='8'/><point x='592' y='8'/><point x='592' y='392'/><point x='8' y='392'/></room></home>"""
 DXF = '0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n' + ''.join('0\nLINE\n8\n0\n10\n%d\n20\n%d\n11\n%d\n21\n%d\n' % l for l in ((0, 0, 8000, 0), (8000, 0, 8000, 6000), (8000, 6000, 0, 6000), (0, 6000, 0, 0))) + '0\nENDSEC\n0\nEOF\n'
 
+def types_de_lieux(b):
+    g = Page(b); kinds = g.js('Object.keys(KIND)'); assert len(kinds) >= 10
+    for i, k in enumerate(kinds):
+        g.p.click('#gozero'); g.p.locator('.kc').nth(i).click(); g.wait(500); r = g.js("({k:P.kind,n:A2.rooms.length,l:P.floors[0].labels.length,i:F().items.length,h:F().h,d:F().ops.every(o=>F().walls.some(w=>w.id===o.wall))})")
+        assert r['k'] == k and r['d'] and (k == 'autre' or r['i'] > 5), r
+        if k not in ('autre', 'maison'): assert r['n'] == r['l'], (k, r)
+        g.home()
+    g.p.click('#gozero'); g.button('Vide, je dessine').click(); g.p.locator('.kc').nth(kinds.index('entre')).click(); g.wait(300); assert g.js('F().h') == 7 and g.js('F().walls.length') == 0
+    g.js("setKind('appart')"); assert g.js('F().h') == 2.5 and g.js('P.roof.type') == 'flat'
+    return g
+
 def boite_a_idees(b):
     g = Page(b); g.button('Proposer une amélioration').click(); g.button('Envoyer').click(); g.wait(100); assert 'quelques mots' in g.p.inner_text('#idee') and g.reports == []
     g.p.fill('#itxt', 'Ajouter des rideaux & stores ?'); g.button('Envoyer').click(); g.wait(400); assert not g.p.locator('#idee').count()
@@ -253,7 +265,7 @@ def import_projet(b):
     send('abime.sh3d', b'pas un zip'); assert 'abîmée' in g.p.inner_text('#toast')
     return g
 
-TESTS = [boite_a_idees, compte_par_mail, plan_construit_tout_seul, import_meuble, bibliotheque, import_projet, catalogue, corbeille_sans_compte, corbeille_avec_compte, compte, meubles, arrondis, murs_a_la_souris, aide_et_visite, plantages, confidentialite]
+TESTS = [types_de_lieux, boite_a_idees, compte_par_mail, plan_construit_tout_seul, import_meuble, bibliotheque, import_projet, catalogue, corbeille_sans_compte, corbeille_avec_compte, compte, meubles, arrondis, murs_a_la_souris, aide_et_visite, plantages, confidentialite]
 with sync_playwright() as p:
     b = p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']); failed = 0
     for t in TESTS:

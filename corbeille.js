@@ -66,12 +66,12 @@ async function purgeProject(id){
  }catch{toast('Effacement à refaire : la connexion a coupé.')}
 }
 async function purgeOld(){for(const p of trashList())if(Date.now()-p.del>TMS)await purgeProject(p.id)}
-let tOpen=false,askP=null;
+let tOpen=false;
 function renderTrash(){
  const L=trashList(),b=$('trash');b.hidden=!L.length;
- if(!L.length){tOpen=false;askP=null;return}
- const ask=(k,t,f)=>el('button',{className:'lk'+(askP===k?' dg':''),textContent:askP===k?'Confirmer, effacer pour toujours':t,onclick:()=>{if(askP===k){askP=null;f()}else{askP=k;renderTrash()}}});
- const t=el('button',{className:'lk tr',textContent:'Corbeille ('+L.length+')',onclick:()=>{tOpen=!tOpen;askP=null;renderTrash()}});
+ if(!L.length){tOpen=false;return}
+ const ask=(k,t,f)=>el('button',{className:'lk',textContent:t,onclick:()=>confirmBox(k==='*'?'Vider la corbeille ?':'Effacer ce projet ?',(k==='*'?'Les '+L.length+' projets seront effacés':'« '+(L.find(p=>p.id===k).name||'Sans nom')+' » sera effacé')+' pour toujours. Personne ne pourra le'+(k==='*'?'s':'')+' récupérer.','Oui, effacer',f)});
+ const t=el('button',{className:'lk tr',textContent:'Corbeille ('+L.length+')',onclick:()=>{tOpen=!tOpen;renderTrash()}});
  t.setAttribute('aria-expanded',tOpen);b.replaceChildren(t);if(!tOpen)return;
  b.append(el('p',{textContent:'Les projets supprimés restent ici '+TJ+' jours.'}));
  for(const p of L){
