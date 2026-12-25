@@ -18,6 +18,8 @@ puis ouvre http://localhost:8000
 - `data.js`, `more.js`, `quotidien.js` : catalogue, matières, tailles, objets au mur
 - `scan.js`, `app2.js` : lecture d'un plan en photo ou en PDF
 - `view3d.js` : la vue 3D
+- `courbes.js` : murs, angles et pièces arrondis
+- `aide.js` : visite guidée et aide
 - `app.js` : le plan 2D et les réglages
 - `store.js`, `compte.js` : enregistrement et compte facultatif
 - `firestore.rules` : règles d'accès de la base (copie, à publier dans la console Firebase)

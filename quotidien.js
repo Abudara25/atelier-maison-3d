@@ -155,7 +155,7 @@ function sizeFields(it,set){const B=[],S=SIZES[it.type];if(S){const k=el('select
 const nameOf=it=>it.n||CAT[it.type][0];
 function itemPanel(B,o){const T=CAT[o.type],glue=T[6],ct=glue&&contact(o),g=sides(o),mv=(dx,dy)=>{snap();ride(o,()=>{o.x=r2_(o.x+dx);o.y=r2_(o.y+dy)});changed()},c=Math.cos(o.r),n=Math.sin(o.r);
  B.push(h(nameOf(o),'h2'),h('Dimensions'),...sizeFields(o,s=>{snap();setDims(o,s);changed()}));
- const G=[];if(ct)G.push(elevation(o,ct));else if(HANG.has(o.type))G.push(note('Cet objet s’accroche à un mur. Glisse-le près d’un mur pour le fixer.'));
+ const G=[];if(ct&&!ct.w.arc)G.push(elevation(o,ct));else if(ct)G.push(note('Accroché à un mur arrondi. Règle sa hauteur ci-dessous et glisse-le sur le plan.'));else if(HANG.has(o.type))G.push(note('Cet objet s’accroche à un mur. Glisse-le près d’un mur pour le fixer.'));
  if(o.type!=='stair'){const sz=v=>{snap();ride(o,()=>{o.z=v});changed()};G.push(ncm(HANG.has(o.type)?'Bas de l’objet au sol':'Distance du sol',o.z||0,sz,0,1000));if(HANG.has(o.type))G.push(ncm('Haut de l’objet au sol',(o.z||0)+o.h,v=>sz(Math.max(0,r2_(v-o.h))),0,1000))}
  const D=(l,v,dx,dy)=>v!==null&&v>-.02&&v<40&&G.push(ncm(l,Math.max(0,v),x=>mv(dx*(v-x),dy*(v-x)),0,4000));D('Mur à gauche',g.g,-c,-n);D('Mur à droite',g.d,c,n);if(!ct){D('Mur devant',g.a,-n,c);D('Mur derrière',g.b,n,-c)}
  B.push(h('Position'),...G);if(TOP.has(o.type)){const u=F().items.find(i=>i!==o&&SURF[i.type]&&on(i,o)&&Math.abs(surf(i)-(o.z||0))<.035);B.push(note(u?'Posé sur : '+nameOf(u)+'. Il le suit quand tu le déplaces.':'Glisse-le sur une table ou un meuble, il se pose dessus tout seul.'))}
