@@ -24,3 +24,7 @@ puis ouvre http://localhost:8000
 - `vendor/` : three.js, pdf.js, Firebase et la police Barlow
 
 La configuration Firebase dans `compte.js` est publique par nature : l'accès aux données est protégé par `firestore.rules`.
+
+## Mise en ligne
+
+Chaque envoi sur la branche `main` met le site à jour automatiquement sur Vercel.
