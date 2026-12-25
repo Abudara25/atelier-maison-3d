@@ -29,6 +29,16 @@ service cloud.firestore {
         && request.resource.data.t is number
         && request.resource.data.d is string && request.resource.data.d.size() <= 900000;
     }
+    match /suggestions/{id} {
+      allow read, update, delete: if false;
+      allow create: if id.matches('^[0-9a-f][0-9a-f][0-9a-f]$')
+        && request.resource.data.keys().hasOnly(['type', 'texte', 'v', 't'])
+        && request.resource.data.type is string && request.resource.data.type.size() <= 40
+        && request.resource.data.texte is string && request.resource.data.texte.size() >= 5
+        && request.resource.data.texte.size() <= 1200
+        && request.resource.data.v is string && request.resource.data.v.size() <= 20
+        && request.resource.data.t is number;
+    }
     match /erreurs/{id} {
       allow read, update, delete: if false;
       allow create: if id.matches('^[0-9a-f][0-9a-f][0-9a-f]$')

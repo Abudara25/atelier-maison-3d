@@ -16,6 +16,8 @@ puis ouvre http://localhost:8000
 
 - `index.html` : la page et les styles
 - `data.js`, `more.js`, `quotidien.js` : catalogue, matières, tailles, objets au mur
+- `import.js` : import de meubles 3D (GLB, OBJ, STL, ZIP), de projets Sweet Home 3D et de plans DXF
+- `modeles/` : meubles réalistes Poly Haven (CC0), listés dans `modeles/liste.js`
 - `scan.js`, `app2.js` : lecture d'un plan en photo ou en PDF
 - `view3d.js` : la vue 3D
 - `courbes.js` : murs, angles et pièces arrondis
@@ -25,7 +27,7 @@ puis ouvre http://localhost:8000
 - `app.js` : le plan 2D et les réglages
 - `store.js`, `compte.js` : enregistrement et compte facultatif
 - `firestore.rules` : règles d'accès de la base (copie, à publier dans la console Firebase)
-- `vendor/` : three.js, pdf.js, Firebase et la police Barlow
+- `vendor/` : three.js, pdf.js, Firebase, la police Barlow et les licences
 
 La configuration Firebase dans `compte.js` est publique par nature : l'accès aux données est protégé par `firestore.rules`.
 
@@ -39,6 +41,10 @@ La configuration Firebase dans `compte.js` est publique par nature : l'accès au
 
     pip install playwright && playwright install chromium
     python tests/test_site.py
+
+## Suggestions des visiteurs
+
+Elles arrivent dans la console Firebase, base Firestore, collection `suggestions`. À effacer au bout d'un an au plus.
 
 ## Plantages signalés
 

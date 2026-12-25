@@ -1,5 +1,5 @@
 """Vérifie le site dans un vrai navigateur, avec une fausse connexion Google. Lancer : python tests/test_site.py"""
-import http.server, json, os, sys, threading, traceback
+import base64, http.server, io, json, os, struct, sys, threading, traceback, zipfile
 from functools import partial
 from playwright.sync_api import sync_playwright
 
@@ -135,7 +135,125 @@ def confidentialite(b):
     assert 'corbeille' in t and 'plantages' in t; assert g.p.request.get(URL + 'vendor/LICENCES.txt').ok
     return g
 
-TESTS = [catalogue, corbeille_sans_compte, corbeille_avec_compte, compte, meubles, arrondis, murs_a_la_souris, aide_et_visite, plantages, confidentialite]
+def compte_par_mail(b):
+    g = Page(b); g.example(); g.home(); g.p.click('#achome'); g.wait(300)
+    g.p.fill('#amail', 'lea@orange.fr'); g.p.fill('#apass', 'motdepasse1'); g.button('Me connecter').click(); g.wait(); assert 'incorrect' in g.p.inner_text('#amsg')
+    assert g.p.input_value('#amail') == 'lea@orange.fr'
+    g.button('Créer un compte').click(); g.p.fill('#apass', 'court'); g.button('Créer mon compte').click(); g.wait(); assert '8 caractères' in g.p.inner_text('#amsg')
+    g.p.fill('#apass', 'motdepasse1'); g.button('Créer mon compte').click(); g.wait(1200)
+    assert 'lea@orange.fr' in g.p.inner_text('#abox') and g.js('localStorage.MAILS') == '1' and len(g.online()) == 1
+    g.button('Renvoyer le mail').click(); g.wait(); assert g.js('localStorage.MAILS') == '2'
+    g.button('Me déconnecter').click(); g.wait(900); assert g.cards() == []
+    g.p.click('#achome'); g.button('Mot de passe oublié').click(); g.wait(); assert 'mail vient de partir' in g.p.inner_text('#amsg')
+    g.p.fill('#apass', 'motdepasse1'); g.p.keyboard.press('Enter'); g.wait(1200); assert len(g.cards()) == 1
+    g.p.click('#achome'); g.button('Supprimer mon compte').click(); g.button('Confirmer', False).click(); g.p.fill('#apass', 'faux mot'); g.button('Confirmer', False).click(); g.wait(500)
+    assert 'Rien' in g.p.inner_text('#amsg') and len(g.online()) == 1
+    g.button('Supprimer mon compte').click(); g.button('Confirmer', False).click(); g.p.fill('#apass', 'motdepasse1'); g.button('Confirmer', False).click(); g.wait(1200); assert g.online() == []
+    return g
+
+DESSIN = """([style])=>{const c=document.createElement('canvas');c.width=1100;c.height=800;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,1100,800);
+ const M=[[100,100,1000,100],[1000,100,1000,700],[1000,700,100,700],[100,700,100,100],[550,100,550,700],[550,400,1000,400]],T=22;
+ const box=([a,b,x,y],t)=>[Math.min(a,x)-t/2,Math.min(b,y)-t/2,Math.abs(x-a)+t,Math.abs(y-b)+t];
+ if(style==='creux'){g.fillStyle='#111';M.forEach(m=>g.fillRect(...box(m,T)));g.fillStyle='#fff';M.forEach(m=>g.fillRect(...box(m,T-5)))}else{g.fillStyle=style;M.forEach(m=>g.fillRect(...box(m,T)))}
+ const trou=(x,y,w,h)=>{g.fillStyle='#fff';g.fillRect(x,y,w,h)};trou(536,480,28,90);trou(536,200,28,90);
+ g.strokeStyle='#777';g.lineWidth=2;g.beginPath();g.arc(550,480,90,0,Math.PI/2);g.stroke();g.fillStyle='#333';g.font='24px sans-serif';g.fillText('Salon 23 m²',250,400);g.fillText('Chambre',720,250);return c.toDataURL('image/png').split(',')[1]}"""
+
+def plan_construit_tout_seul(b):
+    for style in ('#111111', 'creux', '#b0566a', '#9a9a9a'):
+        g = Page(b); img = base64.b64decode(g.p.evaluate(DESSIN, [style]))
+        with g.p.expect_file_chooser() as fc: g.p.click('#goplan')
+        fc.value.set_files({'name': 'plan.png', 'mimeType': 'image/png', 'buffer': img})
+        g.p.wait_for_function('F().walls.length>0', timeout=20000); g.wait(600)
+        assert g.js('A2.rooms.length') == 3, (style, 'pièces', g.js('A2.rooms.length')); assert g.js('!!F().bg')
+        g.p.get_by_label('Largeur totale (m)').fill('9.22'); g.p.keyboard.press('Enter'); g.wait(400)
+        z = g.js('sizeOf(F())'); assert abs(z['w'] - 9.22) < .06 and abs(z['h'] - 6.22) < .15, (style, z)
+        g.button('Revoir la lecture').click(); g.wait(300); assert g.js('tool') == 'scan'; assert g.errors == [], (style, g.errors)
+    # photo sans mur : l'image reste, avec une explication
+    g.home(); vide = base64.b64decode(g.js("()=>{const c=document.createElement('canvas');c.width=c.height=500;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,500,500);return c.toDataURL().split(',')[1]}"))
+    with g.p.expect_file_chooser() as fc: g.p.click('#goplan')
+    fc.value.set_files({'name': 'vide.png', 'mimeType': 'image/png', 'buffer': vide}); g.wait(2500)
+    assert g.js('F().walls.length') == 0; g.button('Tracer les murs à la main').click(); g.wait(300); assert g.js('!!F().bg')
+    return g
+
+CUBE_V = [(x, y, z) for x in (0, 80) for y in (0, 45) for z in (0, 40)]
+CUBE_F = [(1, 2, 4, 3), (5, 7, 8, 6), (1, 5, 6, 2), (3, 4, 8, 7), (1, 3, 7, 5), (2, 6, 8, 4)]
+OBJ = 'mtllib t.mtl\n' + ''.join('v %g %g %g\n' % v for v in CUBE_V) + 'usemtl bois\n' + ''.join('f ' + ' '.join(map(str, f)) + '\n' for f in CUBE_F)
+
+def glb():
+    pos = b''.join(struct.pack('<3f', *(c / 100 for c in CUBE_V[i - 1])) for f in CUBE_F for i in (f[0], f[1], f[2], f[0], f[2], f[3]))
+    j = json.dumps({'asset': {'version': '2.0'}, 'scenes': [{'nodes': [0]}], 'nodes': [{'mesh': 0, 'scale': [2, 2, 2]}], 'meshes': [{'primitives': [{'attributes': {'POSITION': 0}, 'material': 0}]}],
+        'materials': [{'pbrMetallicRoughness': {'baseColorFactor': [1, 0, 0, 1]}}], 'accessors': [{'bufferView': 0, 'componentType': 5126, 'count': 36, 'type': 'VEC3'}], 'bufferViews': [{'buffer': 0, 'byteLength': len(pos)}], 'buffers': [{'byteLength': len(pos)}]}).encode()
+    j += b' ' * (-len(j) % 4)
+    return struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(pos)) + struct.pack('<I4s', len(j), b'JSON') + j + struct.pack('<I4s', len(pos), b'BIN\0') + pos
+
+def stl():
+    t = b''.join(struct.pack('<12fH', 0, 0, 0, *CUBE_V[f[0] - 1], *CUBE_V[f[a] - 1], *CUBE_V[f[a + 1] - 1], 0) for f in CUBE_F for a in (1, 2))
+    return b'\0' * 80 + struct.pack('<I', 12) + t
+
+def zipper(files):
+    o = io.BytesIO()
+    with zipfile.ZipFile(o, 'w', zipfile.ZIP_DEFLATED) as z:
+        for n, d in files.items(): z.writestr(n, d)
+    return o.getvalue()
+
+def import_meuble(b):
+    g = Page(b); g.zero(); g.js("setTool('item')")
+    def pose(name, data, size, place):
+        g.p.set_input_files('#fmdl', {'name': name, 'mimeType': 'application/octet-stream', 'buffer': data}); g.p.wait_for_selector('#imp[open]'); g.wait(300)
+        got = [float(g.p.locator('#imp').get_by_label(l).input_value()) for l in ('Largeur', 'Profondeur', 'Hauteur')]
+        assert all(abs(a - c) < 1 for a, c in zip(got, size)), (name, got)
+        g.p.get_by_label('Comment il se place').select_option(label=place); g.button('Ajouter à mes meubles').click(); g.wait(400); assert not g.p.locator('#imp[open]').count()
+    pose('caisse.glb', glb(), (160, 80, 90), 'Au sol, librement')
+    pose('caisse.zip', zipper({'t.obj': OBJ, 't.mtl': 'newmtl bois\nKd 0.6 0.4 0.2\n'}), (80, 40, 45), 'Au sol, on peut poser dessus')
+    pose('caisse.stl', stl(), (80, 45, 40), 'Accroché au mur')
+    g.js("()=>{snap();const m=P.mine[0],{type,...o}=m,i=newItem(type,0,0,0,o);placeItem(i,4,3);F().items.push(i);changed()}"); g.wait(900)
+    assert g.js('F().items[0].mdl') and g.js('!!mdlGet(F().items[0].mdl)')
+    g.home(); g.button('Dupliquer').click(); g.wait(900); assert g.js('!!mdlGet(F().items[0].mdl)'), 'la copie doit garder le meuble'; g.home(); g.js("removeProject(ST.projects()[0].id)"); g.wait(); g.p.reload(); g.wait(700); g.p.locator('.pc').first.click(); g.wait(1200)
+    assert g.js('!!mdlGet(F().items[0].mdl)'), 'le meuble importé doit revenir après rechargement'
+    # le meuble suit sur le compte, même dans un navigateur vide
+    g.home(); g.login(); g.wait(900); assert g.js("Object.keys(JSON.parse(localStorage.FB)).filter(k=>k.includes('/images/')).length") >= 1
+    g.js("()=>{for(const k of Object.keys(localStorage))if(/^amd3-[pmi]/.test(k))localStorage.removeItem(k)}"); g.p.reload(); g.wait(1500); g.p.locator('.pc').first.click(); g.p.wait_for_function('!!mdlGet(F().items[0].mdl)', timeout=8000)
+    g.p.set_input_files('#fmdl', {'name': 'x.txt', 'mimeType': 'text/plain', 'buffer': b'bonjour'}); g.wait(400); assert 'Aucun modèle' in g.p.inner_text('#toast')
+    return g
+
+def bibliotheque(b):
+    g = Page(b); g.zero(); n = g.js('LIB.length'); assert n >= 30
+    assert g.p.evaluate("Promise.all(LIB.map(async l=>{const r=await fetch('modeles/'+l[0]+'.json'),i=await fetch('modeles/'+l[0]+'.webp');hydrate(await r.text());return i.ok&&!!CAT[l[5]]})).then(a=>a.every(Boolean))")
+    g.js("setTool('item')"); g.p.fill('#q', 'canapé deux'); g.wait(400); g.p.locator('#insp button', has_text='Canapé deux places').first.click(); g.wait(300)
+    x, y = g.js("(()=>{const b=c2.getBoundingClientRect();return[(4-view.x)*view.z+b.left+b.width/2,(3-view.y)*view.z+b.top+b.height/2]})()"); g.p.mouse.click(x, y); g.wait(1500)
+    assert g.js("F().items[0].mdl") == 'lib:canape2' and g.js("!!mdlGet('lib:canape2')")
+    assert g.js("pdfBlob().then(b=>b.size)") > 20000
+    return g
+
+SH3D = """<?xml version='1.0'?><home version='7000' name='Chez Zoé.sh3d' wallHeight='250'><level id='a' name='Rez' elevation='0' floorThickness='12' height='250'/><level id='b' name='Étage' elevation='262' floorThickness='12' height='250'/>
+<pieceOfFurniture level='a' name='Canapé' catalogId='eTeks#sofa' x='200' y='100' width='190' depth='90' height='80' angle='1.5707964'/><pieceOfFurniture level='a' name='Machin' model='7/t.obj' x='300' y='250' width='80' depth='40' height='45' color='FF00AA00'/>
+<doorOrWindow level='a' name='Porte' x='300' y='0' width='90' depth='10' height='205'/><doorOrWindow level='a' name='Fenêtre double' x='600' y='200' elevation='95' width='120' depth='10' height='115'/>
+<wall id='1' level='a' xStart='0' yStart='0' xEnd='600' yEnd='0' height='250' thickness='15'/><wall id='2' level='a' xStart='600' yStart='0' xEnd='600' yEnd='400' height='250' thickness='15'/><wall id='3' level='a' xStart='600' yStart='400' xEnd='0' yEnd='400' height='250' thickness='15'/><wall id='4' level='a' xStart='0' yStart='400' xEnd='0' yEnd='0' height='250' thickness='15'/>
+<wall id='5' level='b' xStart='0' yStart='0' xEnd='600' yEnd='0' height='250' thickness='15' arcExtent='1.5'/><room level='a' name='Salon'><point x='8' y='8'/><point x='592' y='8'/><point x='592' y='392'/><point x='8' y='392'/></room></home>"""
+DXF = '0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n' + ''.join('0\nLINE\n8\n0\n10\n%d\n20\n%d\n11\n%d\n21\n%d\n' % l for l in ((0, 0, 8000, 0), (8000, 0, 8000, 6000), (8000, 6000, 0, 6000), (0, 6000, 0, 0))) + '0\nENDSEC\n0\nEOF\n'
+
+def boite_a_idees(b):
+    g = Page(b); g.button('Proposer une amélioration').click(); g.button('Envoyer').click(); g.wait(100); assert 'quelques mots' in g.p.inner_text('#idee') and g.reports == []
+    g.p.fill('#itxt', 'Ajouter des rideaux & stores ?'); g.button('Envoyer').click(); g.wait(400); assert not g.p.locator('#idee').count()
+    url, body = g.reports[0]; assert '/suggestions?' in url and set(body['fields']) == {'type', 'texte', 'v', 't'}
+    g.ctx.route('https://firestore.googleapis.com/**', lambda r: r.fulfill(status=403, body='{}'))
+    g.button('Proposer une amélioration').click(); g.p.fill('#itxt', 'Encore une idée'); g.button('Envoyer').click(); g.wait(400); assert g.p.input_value('#itxt') == 'Encore une idée'
+    return g
+
+def import_projet(b):
+    g = Page(b); send = lambda n, d: (g.p.set_input_files('#fproj', {'name': n, 'mimeType': 'application/octet-stream', 'buffer': d}), g.wait(1500))
+    send('zoe.sh3d', zipper({'Home': b'x', 'Home.xml': SH3D.encode(), '7/t.obj': OBJ}))
+    assert g.js('P.name') == 'Chez Zoé' and g.js('P.floors.length') == 2 and g.js('P.floors[0].walls.length') == 4 and g.js('A2.rooms.length') == 1
+    assert g.js("P.floors[0].ops.map(o=>o.type).sort().join()") == 'door,win', g.js("P.floors[0].ops.map(o=>o.type).join()")
+    assert g.js("P.floors[0].items.map(i=>i.type).join()") == 'sofa,perso'; g.js("mdlGet(P.floors[0].items[1].mdl)"); g.wait(500); assert g.js("!!mdlGet(P.floors[0].items[1].mdl)"), g.js('JSON.stringify(P.floors[0].items)')
+    assert g.js('P.floors[1].arcs.length') == 1 and g.js("A2.rooms[0].name==='Salon'||P.floors[0].labels[0].name==='Salon'")
+    g.home(); assert g.cards() == ['Chez Zoé']
+    send('plan.dxf', DXF.encode()); assert g.js('F().bg&&tool') == 'wall' and abs(g.js('F().bg.w') - 8) < .25
+    g.home(); send('truc.docx', b'zzz'); assert 'pas pris en charge' in g.p.inner_text('#toast')
+    send('abime.sh3d', b'pas un zip'); assert 'abîmée' in g.p.inner_text('#toast')
+    return g
+
+TESTS = [boite_a_idees, compte_par_mail, plan_construit_tout_seul, import_meuble, bibliotheque, import_projet, catalogue, corbeille_sans_compte, corbeille_avec_compte, compte, meubles, arrondis, murs_a_la_souris, aide_et_visite, plantages, confidentialite]
 with sync_playwright() as p:
     b = p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']); failed = 0
     for t in TESTS:

@@ -39,7 +39,7 @@ V3.init=function(cv){
  const prof=(P0,w,h,d)=>{const s=new T.Shape(P0.map(([a,b])=>new T.Vector2(a*(d-.1),b*(h-.05)+.02)));return new T.ExtrudeGeometry(s,{depth:w-.1,bevelEnabled:true,bevelSize:.045,bevelThickness:.045,bevelSegments:3}).translate(0,-h/2,-(w-.1)/2).rotateY(-Math.PI/2)};
  const gravT=noise('#ffffff',.7,.5),WOODY=new Set(['lowr','cons','buff','bench','bar','set','sup','dress','bas2','bcol','wshelf','etab','shed','fence','swing','pota','carp2','low','tv','shelf','table','round','chest','night','desk','stool','deck','stair']),FAB=new Set(['ang','pouf','sup','gsal','offc','sofa','arm','bed1','bed2','rug','cur']),IC=new Map,Kc=new T.CylinderGeometry(.3,.5,1,28,1,true);
  const Pc=new T.ConeGeometry(.5,1,8,1,true);
- function itemGeo(it,H,lim){const key=[it.type,it.w,it.d,it.h,it.c,H,lim].join();if(IC.has(key))return IC.get(key);if(IC.size>250)IC.clear();const B=new Map;
+ function itemGeo(it,H,lim){if(it.mdl){const m=MDL.geo(it,IC);if(m)return m}const key=[it.type,it.w,it.d,it.h,it.c,H,lim].join();if(IC.has(key))return IC.get(key);if(IC.size>250)IC.clear();const B=new Map;
   for(const[x,y,z,w,h,d,c,s]of parts(it,H)){if(y>lim)continue;let g,k,mp=null;
    if(s==='t'||s==='h'){g=leaves(w,h,d,s==='h');k='leaf';const core=s==='h'?new T.BoxGeometry(w*.93,h*.95,d*.86).toNonIndexed():new T.SphereGeometry(.5,14,10).toNonIndexed().scale(w*.78,h*.78,d*.78);const n=core.attributes.position.count;core.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(n*3).fill(.3),3));put(core,mat(c,null,0,'leaf'),x,y+h/2,z)}
    else if(s==='c'||s==='k')g=(s==='k'?Kc:C1).toNonIndexed().scale(w,h,d);else if(s==='p')g=Pc.toNonIndexed().scale(w,h,d);else if(s==='w')g=C1.toNonIndexed().rotateZ(Math.PI/2).scale(w,h,d);

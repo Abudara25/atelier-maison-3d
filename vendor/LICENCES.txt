@@ -4,6 +4,8 @@ three.js 0.160 : licence MIT
 pdf.js 3.11 (Mozilla) : licence Apache 2.0
 Firebase JavaScript SDK 12.0 (Google) : licence Apache 2.0
 Police Barlow : licence SIL OFL 1.1
+Meubles réalistes (dossier modeles) : Poly Haven, https://polyhaven.com, licence CC0 1.0, allégés pour le site.
+  Auteurs : Amin, Caspian Fortune, Ethan Place, Flo Tasser, Fran Calvente, James Ray Cock, John Malcolm, Kirill Sannikov, Kuutti Siitonen, Patrik Pangerl, Rico Cilliers, Serhii Khromov, Ulan Cabanilla, Vibrant Nordic
 
 ===== three.js =====
 The MIT License
