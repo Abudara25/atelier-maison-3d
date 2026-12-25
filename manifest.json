@@ -1,0 +1,1 @@
+{"name": "Atelier maison 3D", "short_name": "Maison 3D", "lang": "fr", "start_url": "./", "display": "standalone", "background_color": "#17407a", "theme_color": "#17407a", "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml"}]}
