@@ -26,6 +26,7 @@ const tap=()=>TOUCH?'Touche':'Clique',AID=()=>[
 ['Couleurs, toit et 3D',[
  ['Comment changer un sol ou la couleur des murs ?',['Avec l’outil Choisir, '+tap().toLowerCase()+' la pièce.','Choisis le sol, la peinture ou le carrelage dans le panneau.'],goStep('rooms','Choisis une pièce dans la liste.'),'peinture carrelage parquet'],
  ['Comment changer le toit ?',['Étape Extérieur, puis Forme.','Pente, tuiles et façade se règlent au même endroit.'],goStep('ext'),'plat tuile facade'],
+ ['Comment ouvrir ou fermer une porte, une fenêtre ?',['Dans la 3D, touche la porte ou la fenêtre : elle s’ouvre. Touche encore : elle se ferme.','« Tout ouvrir » et « Tout fermer » agissent sur toute la maison.','En visite, les portes s’ouvrent toutes seules quand tu avances vers elles.'],()=>{inEditor();if(phone())setView('3')},'ouvrir fermer porte fenetre garage baie volet'],
  ['Comment visiter la maison en 3D ?',['Affiche la 3D, puis « Visiter ».','Glisse pour regarder autour de toi.','Avance avec les flèches, à l’écran ou au clavier.'],()=>{inEditor();if(phone())setView('3');setMode('walk')},'marcher interieur'],
  ['La 3D rame',['Étape Déco, tout en bas.','Décoche « Affiner l’image à l’arrêt ».'],goStep('deco'),'lent bug']]],
 ['Garder et partager',[

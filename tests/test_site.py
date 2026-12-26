@@ -344,6 +344,26 @@ def plan_cloisons_fines(b):
     assert 'surfaces écrites' in g.p.inner_text('body') and not g.p.locator('#blk').count() and g.outside == [], g.outside
     return g
 
+def ouvrants(b):
+    # au doigt, sur téléphone: toucher une ouverture en 3D l'ouvre, retoucher la ferme
+    g = Page(b, viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True); g.js("newProject(HOUSES.cube[1]());setView('3');setMode('ext')"); g.wait(900)
+    etat = "JSON.stringify(P.floors.flatMap(f=>f.ops).map(o=>[o.id,isOpen(o)]))"; av = g.js(etat); box = g.p.locator('#c3').bounding_box(); ok = None
+    for y in range(60, int(box['height']) - 40, 9):
+        for x in range(12, int(box['width']) - 8, 9):
+            g.p.touchscreen.tap(box['x'] + x, box['y'] + y)
+            if g.js(etat) != av: ok = (x, y); break
+        if ok: break
+        g.js("select(null);sheet(false)")
+    assert ok, 'aucune ouverture touchée'; g.wait(1500); assert g.js("[...V3.mv.values()].filter(m=>m.t===1).length>0") and not g.js("sel"), 'pas de panneau par-dessus la 3D'
+    g.js("P.floors.flatMap(f=>f.ops).forEach(o=>delete o.o);V3.build()"); g.p.click('#allop'); assert g.js("opsAll().every(isOpen)") and g.p.inner_text('#allop') == 'Tout fermer'; g.p.click('#allop'); assert not g.js("opsAll().some(isOpen)")
+    # en visite, la porte fermée s'ouvre quand on avance vers elle, et laisse passer
+    g.js("()=>{const p=blank(),f=p.floors[0];f.walls.push(...[[0,0,8,0],[8,0,8,6],[8,6,0,6],[0,6,0,0],[4,0,4,6]].map(a=>newWall(...a,.2)));f.ops.push(newOp(f.walls[4],'door',3,{o:0}));window.VX=P;newProject(p);setMode('walk');V3.me.x=6;V3.me.z=3;V3.key.f=1;for(let i=0;i<60;i++)V3.step(.04);V3.key.f=0}"); assert g.js('isOpen(F().ops[0])') == 1 and g.js('V3.me.x') < 3.5, g.js('V3.me.x')
+    g.js("newProject(HOUSES.cube[1]());setMode('ext')"); g.wait(300)
+    # gardé dans le projet, et les façades du dossier restent fermées
+    g.js("goFloor(0);turnOp(F().ops.find(o=>o.type==='win'),1)"); assert g.js("okP(JSON.parse(JSON.stringify(P)))&&JSON.parse(JSON.stringify(P)).floors[0].ops.some(o=>o.o===1)")
+    g.js("setView('2');select({k:'op',id:F().ops.find(o=>o.type==='win').id})"); g.button('Fermer', exact=True).first.click(); assert g.button('Ouvrir', exact=True).count() == 1
+    return g
+
 def boite_a_idees(b):
     g = Page(b); g.button('Proposer une amélioration').click(); g.button('Envoyer').click(); g.wait(100); assert 'quelques mots' in g.p.inner_text('#idee') and g.reports == []
     g.p.fill('#itxt', 'Ajouter des rideaux & stores ?'); g.button('Envoyer').click(); g.wait(400); assert not g.p.locator('#idee').count()
@@ -365,7 +385,7 @@ def import_projet(b):
     send('abime.sh3d', b'pas un zip'); assert 'abîmée' in g.p.inner_text('#toast')
     return g
 
-TESTS = [plan_cloisons_fines, grand_salon, modeles_solides, dossier_plans, reseaux, types_de_lieux, boite_a_idees, compte_par_mail, plan_construit_tout_seul, import_meuble, bibliotheque, import_projet, catalogue, corbeille_sans_compte, corbeille_avec_compte, compte, meubles, arrondis, murs_a_la_souris, aide_et_visite, plantages, confidentialite]
+TESTS = [ouvrants, plan_cloisons_fines, grand_salon, modeles_solides, dossier_plans, reseaux, types_de_lieux, boite_a_idees, compte_par_mail, plan_construit_tout_seul, import_meuble, bibliotheque, import_projet, catalogue, corbeille_sans_compte, corbeille_avec_compte, compte, meubles, arrondis, murs_a_la_souris, aide_et_visite, plantages, confidentialite]
 with sync_playwright() as p:
     b = p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']); failed = 0
     part, n = map(int, os.environ.get('PART', '0/1').split('/'))

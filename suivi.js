@@ -1,5 +1,5 @@
 // Signalement des plantages, sans donnée personnelle ni contenu de projet. Lecture dans la console Firebase, collection « erreurs ».
-const VER='2026-12-26j';
+const VER='2026-12-26k';
 const SV={n:0,seen:new Set,on:()=>LS.get('amd3-suivi',true),
  // retire adresses, textes entre guillemets et tout ce qui pourrait venir de l'utilisateur
  clean:s=>String(s||'').replace(/https?:\/\/[^\s)]+\//g,'').replace(/\?[^\s:)]*/g,'').replace(/(["'«`]).{12,}?(["'»`])/g,'"…"').replace(/\S+@\S+\.\S+/g,'…'),

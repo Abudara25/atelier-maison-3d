@@ -59,6 +59,8 @@ const MATS={oak:'Parquet clair',dark:'Parquet foncé',white:'Carrelage clair',gr
 const newWall=(x1,y1,x2,y2,t=.1)=>({id:uid(),x1,y1,x2,y2,t});
 const newItem=(type,x,y,r=0,o={})=>{const c=CAT[type];return{id:uid(),type,x,y,r,w:c[2],d:c[3],h:c[4],c:c[5],z:c[8]||0,...o}};
 const newOp=(wall,type,pos,o={})=>({id:uid(),wall:wall.id||wall,type,pos,w:OPS[type].w,h:OPS[type].h,s:OPS[type].s,fx:0,fy:0,...o});
+// ouvert ou fermé: les portes intérieures sont ouvertes par défaut, le reste est fermé
+const isOpen=o=>o.o??(o.type==='door'?1:0),canOpen=o=>o.type!=='pass';
 const newFloor=n=>({id:uid(),name:n,h:2.5,walls:[],ops:[],items:[],labels:[],bg:null});
 const blank=()=>({v:1,name:'Ma maison',ext:'#efe6d6',tex:'plain',int:'#f7f5f1',roof:{type:'gable',pitch:35,c:'#a5492f',o:.4},north:0,hour:15.5,floors:[newFloor('Rez-de-chaussée')]});
 function sample(){const p=blank(),a=p.floors[0],b=newFloor('Étage');p.floors.push(b);p.name='Maison exemple';
