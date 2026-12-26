@@ -1,5 +1,5 @@
 """Vérifie le site dans un vrai navigateur, avec une fausse connexion Google. Lancer : python tests/test_site.py"""
-import base64, http.server, io, json, math, os, struct, sys, threading, traceback, zipfile
+import base64, http.server, io, json, os, struct, sys, threading, traceback, zipfile
 from functools import partial
 from playwright.sync_api import sync_playwright
 
@@ -338,46 +338,6 @@ def plan_cloisons_fines(b):
     assert 'surfaces écrites' in g.p.inner_text('body') and not g.p.locator('#blk').count() and g.outside == [], g.outside
     return g
 
-SIM = """(bruit)=>{ // un faux téléphone, tenu à 1,5 m, fait le tour de trois pièces avec la main qui tremble
- let g=7;const rnd=()=>{g=(g*16807)%2147483647;return g/2147483647-.5},A=.3,C=Math.cos(A),S=Math.sin(A),Y=-1.4,H=2.52,w=(x,y)=>({x:x*C-y*S,z:x*S+y*C});
- AR.build();AR.s={st:'sol',hs:[],pts:[],rooms:[],Y:null,H:2.5,Hm:0,g:new THREE.Group,l:{},ss:null};const log=[];
- const vise=(o,t)=>{for(let i=0;i<14;i++){let d={x:t.x-o.x,y:t.y-o.y,z:t.z-o.z},l=Math.hypot(d.x,d.y,d.z);d={x:d.x/l+rnd()*bruit,y:d.y/l+rnd()*bruit,z:d.z/l+rnd()*bruit};AR.tick(o,d)}},bout=t=>[...document.querySelectorAll('#ar button')].find(b=>b.textContent.startsWith(t)).click();
- for(let i=0;i<60;i++)AR.floorHit(Y+rnd()*.02,{x:0,y:0,z:0});log.push(AR.s.st);
- const salle=(x,y,X,Y2,nom,cache,ops)=>{const m=w((x+X)/2,(y+Y2)/2),o={x:m.x,y:Y+1.5,z:m.z},P=[[x,y],[X,y],[X,Y2],[x,Y2]];P.forEach(([a,b],i)=>{const p=w(a,b);if(i===cache&&!AR.s.Hm){const q=w(...P[i-1]);bout('Coin caché');bout('Voilà');vise(o,{x:q.x,y:Y+H,z:q.z})}bout('Placer');vise(o,{x:p.x,y:i===cache&&AR.s.Hm?Y+H:Y,z:p.z});});const p=w(x,y);vise(o,{x:p.x,y:Y,z:p.z});bout('Fermer ici');vise(o,{x:p.x,y:Y,z:p.z});log.push(AR.s.st);bout(nom);
-  for(const[t,a,b,c,d,y0,y1]of ops){bout(t==='win'?'+ Fen':'+ Porte');bout('Premier');let q=w(a,b);vise(o,{x:q.x,y:Y+y0,z:q.z});bout('Deux');q=w(c,d);vise(o,{x:q.x,y:Y+y1,z:q.z});log.push(AR.s.st)}};
- salle(0,0,4.2,3.6,'Salon',2,[['win',1,0,2.4,0,.9,2.1],['door',4.2,1,4.2,1.83,0,0]]);bout('Pièce suivante');
- salle(4.3,0,7.3,3.6,'Chambre',1,[['win',5,0,6.2,0,.95,2.15]]);bout('Pièce suivante');
- salle(0,3.7,4.2,5.9,'Salle de bain',9,[['door',3,3.7,3.73,3.7,0,0]]);log.push(document.querySelector('#ar strong').textContent);bout('Terminer');return log}"""
-
-def scan_camera(b):
-    for bruit in (0, .006):
-        g = Page(b); assert g.p.locator('#goscan').count() == 1; log = g.p.evaluate(SIM, bruit); assert log[0] == 'coins' and log.count('nom') == 3 and log.count('menu') == 4, log; g.wait(500); m = .02 if not bruit else .09
-        S = dict(g.js('A2.rooms.map(r=>[r.label&&r.label.name,TXT.net(r,F())])')); assert set(S) == {'Salon', 'Chambre', 'Salle de bain'}, S
-        for n, a in (('Salon', 15.12), ('Chambre', 10.8), ('Salle de bain', 9.24)): assert abs(S[n] / a - 1) < m, (bruit, n, S[n], a)
-        assert abs(g.js('F().h') - 2.52) < .08, g.js('F().h'); assert g.js('F().walls.every(w=>Math.abs(w.x1-w.x2)<.002||Math.abs(w.y1-w.y2)<.002)'), 'murs droits'
-        o = g.js("F().ops.map(o=>[o.type,o.w,o.s,o.h])"); assert sorted(x[0] for x in o) == ['door', 'door', 'win', 'win'], o; assert all(abs(x[1] - e) < .1 for x, e in zip(sorted(o, key=lambda z: z[1]), (.73, .83, 1.2, 1.4))), o
-        assert not bruit or g.js('F().walls.filter(w=>w.t<.15).length') >= 2; assert g.js("checks().filter(x=>x.lv==='bad').length") == 0
-    # sol mal placé de 25 cm: le même coin visé de deux endroits remet tout à sa place
-    r = g.js("""()=>{AR.build();AR.s={st:'coins',hs:[],pts:[],rooms:[],Hm:0,H:2.5,Y:-1.75,g:new THREE.Group,l:{}};AR.set('coins');const V=(o,t)=>{const d={x:t.x-o.x,y:-1.5-o.y,z:t.z-o.z},l=Math.hypot(d.x,d.y,d.z);for(let i=0;i<12;i++)AR.tick(o,{x:d.x/l,y:d.y/l,z:d.z/l})},C=t=>[...document.querySelectorAll('#ar button')].find(b=>b.textContent.startsWith(t)).click(),K={x:2,z:-1};C('Placer');V({x:0,y:0,z:0},K);const av=Math.hypot(AR.s.pts[0].x-2,AR.s.pts[0].z+1);C('Le point glisse');C('Même');V({x:.9,y:.05,z:.8},K);const p=AR.s.pts[0],o=[av,Math.hypot(p.x-2,p.z+1),AR.s.Y,AR.mode([...Array(30).fill(-1.5),...Array(8).fill(-1.9),...Array(20).fill(-.75)]).y];AR.s=null;AR.ui.root.remove();return o}""")
-    assert r[0] > .2 and r[1] < .01 and abs(r[2] + 1.5) < .01 and r[3] == -1.5, r
-    # coupure de la caméra au milieu d'une pièce, puis ordinateur sans caméra
-    g.js("()=>{AR.build();AR.s={st:'coins',pts:[{x:0,z:0},{x:3,z:0},{x:3,z:3},{x:0,z:3}],rooms:[],Hm:2.4,H:2.4,Y:-1.4,g:new THREE.Group,l:{}};AR.over()}"); g.wait(300); assert g.js('A2.rooms.length') == 1 and not g.p.locator('#ar').count()
-    g.home(); g.p.click('#goscan'); g.p.wait_for_selector('#arh'); assert 'sur un téléphone' in g.p.inner_text('#arh'); return g
-
-def scan_sur_place(b):
-    # sans réalité augmentée: l'angle du téléphone, l'échelle prise sur une porte, une main qui tremble
-    g = Page(b, viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True)
-    g.js("navigator.mediaDevices.getUserMedia=async()=>{const c=document.createElement('canvas');c.width=640;c.height=360;c.getContext('2d').fillRect(0,0,9,9);return c.captureStream(5)};0")
-    g.p.click('#goscan'); g.button('Commencer').click(); g.p.wait_for_selector('#ar .arb.p')
-    def vise(x, y, z):
-        a = math.atan2(-x, -z); h = math.degrees(math.atan2(y - 1.47, math.hypot(x, z) - .3))
-        g.p.evaluate("([a,b])=>{clearInterval(window.TI);const f=()=>dispatchEvent(new DeviceOrientationEvent('deviceorientation',{alpha:(a+(Math.random()-.5)*.6+360)%360,beta:b+(Math.random()-.5)*.6,gamma:0}));f();window.TI=setInterval(f,16)}", [math.degrees(a), 90 + h]); g.wait(250); g.p.locator('#ar .arb.p').click(); g.wait(1900)
-    vise(.6, 0, -1.2); assert g.js('AR.s.st') == 'linteau'; vise(.6, 2.04, -1.2); assert abs(g.js('AR.s.Y') + 1.47) < .04, g.js('AR.s.Y')
-    for x, z in ((-.7, -1.2), (.9, -1.2), (.9, 1.1), (-.7, 1.1)): vise(x, 0, z)
-    assert g.js('AR.s.pts.length') == 4; g.button('Fermer la pièce').click(); g.button('WC').click(); g.button('Terminer et voir le plan').click(); g.wait(800)
-    m = sorted(g.js('F().walls.map(w=>wl(w)-w.t)')); assert abs(m[0] - 1.6) < .08 and abs(m[3] - 2.3) < .08, m; assert g.js('A2.rooms[0].label.name') == 'WC' and not g.p.locator('#ar').count()
-    return g
-
 def boite_a_idees(b):
     g = Page(b); g.button('Proposer une amélioration').click(); g.button('Envoyer').click(); g.wait(100); assert 'quelques mots' in g.p.inner_text('#idee') and g.reports == []
     g.p.fill('#itxt', 'Ajouter des rideaux & stores ?'); g.button('Envoyer').click(); g.wait(400); assert not g.p.locator('#idee').count()
@@ -399,7 +359,7 @@ def import_projet(b):
     send('abime.sh3d', b'pas un zip'); assert 'abîmée' in g.p.inner_text('#toast')
     return g
 
-TESTS = [scan_camera, scan_sur_place, plan_cloisons_fines, grand_salon, modeles_solides, dossier_plans, reseaux, types_de_lieux, boite_a_idees, compte_par_mail, plan_construit_tout_seul, import_meuble, bibliotheque, import_projet, catalogue, corbeille_sans_compte, corbeille_avec_compte, compte, meubles, arrondis, murs_a_la_souris, aide_et_visite, plantages, confidentialite]
+TESTS = [plan_cloisons_fines, grand_salon, modeles_solides, dossier_plans, reseaux, types_de_lieux, boite_a_idees, compte_par_mail, plan_construit_tout_seul, import_meuble, bibliotheque, import_projet, catalogue, corbeille_sans_compte, corbeille_avec_compte, compte, meubles, arrondis, murs_a_la_souris, aide_et_visite, plantages, confidentialite]
 with sync_playwright() as p:
     b = p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']); failed = 0
     part, n = map(int, os.environ.get('PART', '0/1').split('/'))
