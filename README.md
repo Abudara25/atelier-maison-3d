@@ -17,6 +17,7 @@ puis ouvre http://localhost:8000
 - `index.html` : la page et les styles
 - `data.js`, `more.js`, `quotidien.js` : catalogue, matières, tailles, objets au mur
 - `locaux.js` : types de lieux (appartement, bureau, entrepôt, commerce, restaurant), leurs meubles et leurs modèles
+- `lire.js` : lecture des noms et surfaces écrits sur un plan (tesseract.js, sur l'appareil), pour l'échelle
 - `structure.js` : contrôles (portées, poutres, appuis, ouvertures, hauteurs, escaliers) et solutions proposées
 - `dossier.js` : dossier de plans PDF coté (plans, coupes, façades, toiture, structure, tableaux)
 - `reseaux.js` : électricité, eau et évacuations (points, tracés, installation proposée, circuits, matériel)

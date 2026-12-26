@@ -303,3 +303,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       of your accepting any such warranty or additional liability.
 
    END OF TERMS AND CONDITIONS
+
+tesseract.js 5.1.1 et tesseract.js-core, licence Apache 2.0, https://github.com/naptha/tesseract.js
+Données de langue française (tessdata_best), licence Apache 2.0, https://github.com/tesseract-ocr/tessdata_best

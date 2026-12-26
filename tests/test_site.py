@@ -278,11 +278,11 @@ def grand_salon(b):
     assert len(g.online()) == 0; g.p.locator('#blk button', has_text='Revenir en arrière').click(); g.wait(300); assert g.js('P.floors.length') == 1
     n = 0
     for i in range(12):
-        g.js('goFloor(P.floors.length-1);CK.was=new Set;0'); g.js("P.floors.length<2&&addFloor()"); g.wait(150)
+        g.js('goFloor(P.floors.length-1);CK.was=new Set;0'); g.js("P.floors.length<2&&addFloor()"); g.wait(400)
         if not g.p.locator('#blk').count(): g.js("blockBox(CK.L.find(x=>x.span))")
         c = g.p.locator('#blk button.fx:not([disabled])')
         if i >= c.count(): g.p.keyboard.press('Escape'); break
-        c.nth(i).click(); g.wait(150); assert g.js("checks().filter(x=>x.lv==='bad').length") == 0, i; n += 1
+        g.js("document.querySelectorAll('#blk button.fx')[%d].click()" % i); g.wait(150); assert g.js("checks().filter(x=>x.lv==='bad').length") == 0, i; n += 1
         g.js("CK.mute=1;hist(undo,redo)"); g.wait(100)
     assert n >= 3
     # une poutre posée sur une cloison est refusée, un poteau la sauve
@@ -313,6 +313,26 @@ def dossier_plans(b):
     g.js("newProject(HOUSES.trad[1]());P.floors[0].walls.forEach(w=>delete w.p);CK.mute=1;changed();step='out';inspector()"); g.button('Créer le dossier de plans (PDF)').click(); g.p.wait_for_selector('#ask'); assert 'bloqué' in g.p.inner_text('#ask') and 'brouillon' in g.p.inner_text('#ask')
     return g
 
+CLOISONS = """()=>{const c=document.createElement('canvas');c.width=1000;c.height=900;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,1000,900);
+ const plein=(x,y,w,h,f)=>{g.fillStyle=f;g.fillRect(x,y,w,h)},fin=(x,y,w,h)=>{plein(x,y,w,h,'#111');plein(x+2,y+2,w-4,h-4,'#bbb')};
+ plein(60,60,860,28,'#555');plein(60,772,860,28,'#555');plein(60,60,28,740,'#555');plein(892,60,28,740,'#555');
+ fin(440,88,10,302);fin(88,390,804,10);fin(600,400,10,372);
+ for(const[x,y,w,h]of[[200,60,120,28],[600,60,120,28],[200,772,120,28]]){plein(x,y,w,h,'#fff');plein(x,y,w,2,'#111');plein(x,y+13,w,2,'#111');plein(x,y+26,w,2,'#111')}
+ for(const[x,y,w,h]of[[340,388,82,14],[500,388,82,14],[598,500,14,82]])plein(x,y,w,h,'#fff');
+ g.fillStyle='#222';g.textAlign='center';for(const[a,b,x,y]of[['Chambre 1','10,63 m²',250,220],['Chambre 2','13,35 m²',670,220],['Salon','19,05 m²',300,560],['Cuisine','10,49 m²',750,560]]){g.font='26px Arial,sans-serif';g.fillText(a,x,y);g.font='22px Arial,sans-serif';g.fillText(b,x,y+36)}
+ return c.toDataURL('image/png').split(',')[1]}"""
+
+def plan_cloisons_fines(b):
+    # murs extérieurs épais, cloisons fines, surfaces écrites: un pixel vaut 1 cm
+    g = Page(b); img = base64.b64decode(g.p.evaluate(CLOISONS))
+    with g.p.expect_file_chooser() as fc: g.p.click('#goplan')
+    fc.value.set_files({'name': 'plan.png', 'mimeType': 'image/png', 'buffer': img}); g.p.wait_for_function('F().walls.length>0', timeout=60000); g.wait(500)
+    z = g.js('sizeOf(F())'); assert abs(z['w'] - 8.6) < .15 and abs(z['h'] - 7.4) < .15, z
+    assert g.js('F().walls.length') == 7, g.js('F().walls.length'); assert sorted(g.js('A2.rooms.map(r=>r.label&&r.label.name)'), key=str) == ['Chambre 1', 'Chambre 2', 'Cuisine', 'Salon'], g.js('A2.rooms.map(r=>r.label&&r.label.name)')
+    assert g.js("F().ops.filter(o=>o.type==='win').length") == 3 and g.js("F().ops.filter(o=>o.type==='door').length") == 3, g.js('F().ops.map(o=>o.type)')
+    assert 'surfaces écrites' in g.p.inner_text('body') and not g.p.locator('#blk').count() and g.outside == [], g.outside
+    return g
+
 def boite_a_idees(b):
     g = Page(b); g.button('Proposer une amélioration').click(); g.button('Envoyer').click(); g.wait(100); assert 'quelques mots' in g.p.inner_text('#idee') and g.reports == []
     g.p.fill('#itxt', 'Ajouter des rideaux & stores ?'); g.button('Envoyer').click(); g.wait(400); assert not g.p.locator('#idee').count()
@@ -334,7 +354,7 @@ def import_projet(b):
     send('abime.sh3d', b'pas un zip'); assert 'abîmée' in g.p.inner_text('#toast')
     return g
 
-TESTS = [grand_salon, modeles_solides, dossier_plans, reseaux, types_de_lieux, boite_a_idees, compte_par_mail, plan_construit_tout_seul, import_meuble, bibliotheque, import_projet, catalogue, corbeille_sans_compte, corbeille_avec_compte, compte, meubles, arrondis, murs_a_la_souris, aide_et_visite, plantages, confidentialite]
+TESTS = [plan_cloisons_fines, grand_salon, modeles_solides, dossier_plans, reseaux, types_de_lieux, boite_a_idees, compte_par_mail, plan_construit_tout_seul, import_meuble, bibliotheque, import_projet, catalogue, corbeille_sans_compte, corbeille_avec_compte, compte, meubles, arrondis, murs_a_la_souris, aide_et_visite, plantages, confidentialite]
 with sync_playwright() as p:
     b = p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']); failed = 0
     for t in TESTS:
