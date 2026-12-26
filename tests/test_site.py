@@ -343,7 +343,7 @@ SIM = """(bruit)=>{ // un faux téléphone, tenu à 1,5 m, fait le tour de trois
  AR.build();AR.s={st:'sol',hs:[],pts:[],rooms:[],Y:null,H:2.5,Hm:0,g:new THREE.Group,l:{},ss:null};const log=[];
  const vise=(o,t)=>{for(let i=0;i<14;i++){let d={x:t.x-o.x,y:t.y-o.y,z:t.z-o.z},l=Math.hypot(d.x,d.y,d.z);d={x:d.x/l+rnd()*bruit,y:d.y/l+rnd()*bruit,z:d.z/l+rnd()*bruit};AR.tick(o,d)}},bout=t=>[...document.querySelectorAll('#ar button')].find(b=>b.textContent.startsWith(t)).click();
  for(let i=0;i<60;i++)AR.floorHit(Y+rnd()*.02,{x:0,y:0,z:0});log.push(AR.s.st);
- const salle=(x,y,X,Y2,nom,cache,ops)=>{const m=w((x+X)/2,(y+Y2)/2),o={x:m.x,y:Y+1.5,z:m.z},P=[[x,y],[X,y],[X,Y2],[x,Y2]];P.forEach(([a,b],i)=>{const p=w(a,b);bout('Placer');vise(o,{x:p.x,y:i===cache&&AR.s.Hm?Y+H:Y,z:p.z});if(AR.s.st==='haut'){bout('Voilà');vise(o,{x:p.x,y:Y+H,z:p.z})}});const p=w(x,y);vise(o,{x:p.x,y:Y,z:p.z});bout('Fermer ici');vise(o,{x:p.x,y:Y,z:p.z});log.push(AR.s.st);bout(nom);
+ const salle=(x,y,X,Y2,nom,cache,ops)=>{const m=w((x+X)/2,(y+Y2)/2),o={x:m.x,y:Y+1.5,z:m.z},P=[[x,y],[X,y],[X,Y2],[x,Y2]];P.forEach(([a,b],i)=>{const p=w(a,b);if(i===cache&&!AR.s.Hm){const q=w(...P[i-1]);bout('Coin caché');bout('Voilà');vise(o,{x:q.x,y:Y+H,z:q.z})}bout('Placer');vise(o,{x:p.x,y:i===cache&&AR.s.Hm?Y+H:Y,z:p.z});});const p=w(x,y);vise(o,{x:p.x,y:Y,z:p.z});bout('Fermer ici');vise(o,{x:p.x,y:Y,z:p.z});log.push(AR.s.st);bout(nom);
   for(const[t,a,b,c,d,y0,y1]of ops){bout(t==='win'?'+ Fen':'+ Porte');bout('Premier');let q=w(a,b);vise(o,{x:q.x,y:Y+y0,z:q.z});bout('Deux');q=w(c,d);vise(o,{x:q.x,y:Y+y1,z:q.z});log.push(AR.s.st)}};
  salle(0,0,4.2,3.6,'Salon',2,[['win',1,0,2.4,0,.9,2.1],['door',4.2,1,4.2,1.83,0,0]]);bout('Pièce suivante');
  salle(4.3,0,7.3,3.6,'Chambre',1,[['win',5,0,6.2,0,.95,2.15]]);bout('Pièce suivante');
@@ -385,7 +385,8 @@ def import_projet(b):
 TESTS = [scan_camera, plan_cloisons_fines, grand_salon, modeles_solides, dossier_plans, reseaux, types_de_lieux, boite_a_idees, compte_par_mail, plan_construit_tout_seul, import_meuble, bibliotheque, import_projet, catalogue, corbeille_sans_compte, corbeille_avec_compte, compte, meubles, arrondis, murs_a_la_souris, aide_et_visite, plantages, confidentialite]
 with sync_playwright() as p:
     b = p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']); failed = 0
-    for t in TESTS:
+    part, n = map(int, os.environ.get('PART', '0/1').split('/'))
+    for t in TESTS[part::n]:
         if len(sys.argv) > 1 and t.__name__ not in sys.argv[1:]: continue
         try:
             g = t(b); assert g.errors == [], g.errors; print('OK   ', t.__name__, flush=True)

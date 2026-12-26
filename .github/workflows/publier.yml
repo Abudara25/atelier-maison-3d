@@ -12,7 +12,10 @@ concurrency:
 jobs:
   tester:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        part: [0, 1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -23,7 +26,7 @@ jobs:
       - name: Installer le navigateur de test
         run: pip install playwright && playwright install --with-deps chromium
       - name: Tests
-        run: python tests/test_site.py
+        run: PART=${{ matrix.part }}/6 python tests/test_site.py
   publier:
     needs: tester
     if: github.ref == 'refs/heads/travail'
