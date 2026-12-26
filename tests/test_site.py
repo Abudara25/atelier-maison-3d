@@ -1,5 +1,5 @@
 """Vérifie le site dans un vrai navigateur, avec une fausse connexion Google. Lancer : python tests/test_site.py"""
-import base64, http.server, io, json, os, struct, sys, threading, traceback, zipfile
+import base64, http.server, io, json, math, os, struct, sys, threading, traceback, zipfile
 from functools import partial
 from playwright.sync_api import sync_playwright
 
@@ -362,7 +362,21 @@ def scan_camera(b):
     assert r[0] > .2 and r[1] < .01 and abs(r[2] + 1.5) < .01 and r[3] == -1.5, r
     # coupure de la caméra au milieu d'une pièce, puis ordinateur sans caméra
     g.js("()=>{AR.build();AR.s={st:'coins',pts:[{x:0,z:0},{x:3,z:0},{x:3,z:3},{x:0,z:3}],rooms:[],Hm:2.4,H:2.4,Y:-1.4,g:new THREE.Group,l:{}};AR.over()}"); g.wait(300); assert g.js('A2.rooms.length') == 1 and not g.p.locator('#ar').count()
-    g.home(); g.p.click('#goscan'); g.p.wait_for_selector('#arh'); assert 'téléphone Android' in g.p.inner_text('#arh'); return g
+    g.home(); g.p.click('#goscan'); g.p.wait_for_selector('#arh'); assert 'sur un téléphone' in g.p.inner_text('#arh'); return g
+
+def scan_sur_place(b):
+    # sans réalité augmentée: l'angle du téléphone, l'échelle prise sur une porte, une main qui tremble
+    g = Page(b, viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True)
+    g.js("navigator.mediaDevices.getUserMedia=async()=>{const c=document.createElement('canvas');c.width=640;c.height=360;c.getContext('2d').fillRect(0,0,9,9);return c.captureStream(5)};0")
+    g.p.click('#goscan'); g.button('Commencer').click(); g.p.wait_for_selector('#ar .arb.p')
+    def vise(x, y, z):
+        a = math.atan2(-x, -z); h = math.degrees(math.atan2(y - 1.47, math.hypot(x, z) - .3))
+        g.p.evaluate("([a,b])=>{clearInterval(window.TI);const f=()=>dispatchEvent(new DeviceOrientationEvent('deviceorientation',{alpha:(a+(Math.random()-.5)*.6+360)%360,beta:b+(Math.random()-.5)*.6,gamma:0}));f();window.TI=setInterval(f,16)}", [math.degrees(a), 90 + h]); g.wait(250); g.p.locator('#ar .arb.p').click(); g.wait(1900)
+    vise(.6, 0, -1.2); assert g.js('AR.s.st') == 'linteau'; vise(.6, 2.04, -1.2); assert abs(g.js('AR.s.Y') + 1.47) < .04, g.js('AR.s.Y')
+    for x, z in ((-.7, -1.2), (.9, -1.2), (.9, 1.1), (-.7, 1.1)): vise(x, 0, z)
+    assert g.js('AR.s.pts.length') == 4; g.button('Fermer la pièce').click(); g.button('WC').click(); g.button('Terminer et voir le plan').click(); g.wait(800)
+    m = sorted(g.js('F().walls.map(w=>wl(w)-w.t)')); assert abs(m[0] - 1.6) < .08 and abs(m[3] - 2.3) < .08, m; assert g.js('A2.rooms[0].label.name') == 'WC' and not g.p.locator('#ar').count()
+    return g
 
 def boite_a_idees(b):
     g = Page(b); g.button('Proposer une amélioration').click(); g.button('Envoyer').click(); g.wait(100); assert 'quelques mots' in g.p.inner_text('#idee') and g.reports == []
@@ -385,7 +399,7 @@ def import_projet(b):
     send('abime.sh3d', b'pas un zip'); assert 'abîmée' in g.p.inner_text('#toast')
     return g
 
-TESTS = [scan_camera, plan_cloisons_fines, grand_salon, modeles_solides, dossier_plans, reseaux, types_de_lieux, boite_a_idees, compte_par_mail, plan_construit_tout_seul, import_meuble, bibliotheque, import_projet, catalogue, corbeille_sans_compte, corbeille_avec_compte, compte, meubles, arrondis, murs_a_la_souris, aide_et_visite, plantages, confidentialite]
+TESTS = [scan_camera, scan_sur_place, plan_cloisons_fines, grand_salon, modeles_solides, dossier_plans, reseaux, types_de_lieux, boite_a_idees, compte_par_mail, plan_construit_tout_seul, import_meuble, bibliotheque, import_projet, catalogue, corbeille_sans_compte, corbeille_avec_compte, compte, meubles, arrondis, murs_a_la_souris, aide_et_visite, plantages, confidentialite]
 with sync_playwright() as p:
     b = p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']); failed = 0
     part, n = map(int, os.environ.get('PART', '0/1').split('/'))
