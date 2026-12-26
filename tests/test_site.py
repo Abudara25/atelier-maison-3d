@@ -357,6 +357,9 @@ def scan_camera(b):
         assert abs(g.js('F().h') - 2.52) < .08, g.js('F().h'); assert g.js('F().walls.every(w=>Math.abs(w.x1-w.x2)<.002||Math.abs(w.y1-w.y2)<.002)'), 'murs droits'
         o = g.js("F().ops.map(o=>[o.type,o.w,o.s,o.h])"); assert sorted(x[0] for x in o) == ['door', 'door', 'win', 'win'], o; assert all(abs(x[1] - e) < .1 for x, e in zip(sorted(o, key=lambda z: z[1]), (.73, .83, 1.2, 1.4))), o
         assert not bruit or g.js('F().walls.filter(w=>w.t<.15).length') >= 2; assert g.js("checks().filter(x=>x.lv==='bad').length") == 0
+    # sol mal placé de 25 cm: le même coin visé de deux endroits remet tout à sa place
+    r = g.js("""()=>{AR.build();AR.s={st:'coins',hs:[],pts:[],rooms:[],Hm:0,H:2.5,Y:-1.75,g:new THREE.Group,l:{}};AR.set('coins');const V=(o,t)=>{const d={x:t.x-o.x,y:-1.5-o.y,z:t.z-o.z},l=Math.hypot(d.x,d.y,d.z);for(let i=0;i<12;i++)AR.tick(o,{x:d.x/l,y:d.y/l,z:d.z/l})},C=t=>[...document.querySelectorAll('#ar button')].find(b=>b.textContent.startsWith(t)).click(),K={x:2,z:-1};C('Placer');V({x:0,y:0,z:0},K);const av=Math.hypot(AR.s.pts[0].x-2,AR.s.pts[0].z+1);C('Le point glisse');C('Même');V({x:.9,y:.05,z:.8},K);const p=AR.s.pts[0],o=[av,Math.hypot(p.x-2,p.z+1),AR.s.Y,AR.mode([...Array(30).fill(-1.5),...Array(8).fill(-1.9),...Array(20).fill(-.75)]).y];AR.s=null;AR.ui.root.remove();return o}""")
+    assert r[0] > .2 and r[1] < .01 and abs(r[2] + 1.5) < .01 and r[3] == -1.5, r
     # coupure de la caméra au milieu d'une pièce, puis ordinateur sans caméra
     g.js("()=>{AR.build();AR.s={st:'coins',pts:[{x:0,z:0},{x:3,z:0},{x:3,z:3},{x:0,z:3}],rooms:[],Hm:2.4,H:2.4,Y:-1.4,g:new THREE.Group,l:{}};AR.over()}"); g.wait(300); assert g.js('A2.rooms.length') == 1 and not g.p.locator('#ar').count()
     g.home(); g.p.click('#goscan'); g.p.wait_for_selector('#arh'); assert 'téléphone Android' in g.p.inner_text('#arh'); return g
