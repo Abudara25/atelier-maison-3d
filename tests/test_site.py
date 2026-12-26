@@ -167,7 +167,8 @@ def plan_construit_tout_seul(b):
         g.p.wait_for_function('F().walls.length>0', timeout=20000); g.wait(600)
         assert g.js('A2.rooms.length') == 3, (style, 'pièces', g.js('A2.rooms.length')); assert g.js('!!F().bg')
         g.p.get_by_label('Largeur totale (m)').fill('9.22'); g.p.keyboard.press('Enter'); g.wait(400)
-        z = g.js('sizeOf(F())'); assert abs(z['w'] - 9.22) < .06 and abs(z['h'] - 6.22) < .15, (style, z)
+        assert not g.p.locator('#blk').count(), 'pas de blocage sur un plan sain'
+        z = g.js('sizeOf(F())'); assert abs(z['w'] - 9.22) < .06 and abs(z['h'] - 6.22) < .15, (style, z); assert g.js('F().walls.length') == 6 and g.js('F().walls.every(w=>w.t>.15&&w.t<.3)'), (style, 'épaisseurs')
         g.button('Revoir la lecture').click(); g.wait(300); assert g.js('tool') == 'scan'; assert g.errors == [], (style, g.errors)
     # photo sans mur : l'image reste, avec une explication
     g.home(); vide = base64.b64decode(g.js("()=>{const c=document.createElement('canvas');c.width=c.height=500;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,500,500);return c.toDataURL().split(',')[1]}"))
@@ -270,6 +271,48 @@ def reseaux(b):
     g.js("dupFloor()"); g.wait(300); assert g.js('okP(P)') and g.js("(step='net',RZ.on='el',autoElec(),changed(),rzCheck().filter(x=>x.bad.length).length)") == 0
     return g
 
+def grand_salon(b):
+    g = Page(b); g.zero("setTool('sel');snap();F().walls.push(...[[0,0,11,0],[11,0,11,9],[11,9,0,9],[0,9,0,0]].map(a=>newWall(...a,.2)));changed()")
+    g.wait(300); assert not g.p.locator('#blk').count(), 'sous un toit à fermettes, 8,8 m passe sans poutre'
+    g.button('+ Étage').click(); g.p.wait_for_selector('#blk'); t = g.p.inner_text('#blk'); assert '8,8 m' in t and 'Pas possible ici' in t and 'maçon' in t
+    assert len(g.online()) == 0; g.p.locator('#blk button', has_text='Revenir en arrière').click(); g.wait(300); assert g.js('P.floors.length') == 1
+    n = 0
+    for i in range(12):
+        g.js('goFloor(P.floors.length-1);CK.was=new Set;0'); g.js("P.floors.length<2&&addFloor()"); g.wait(150)
+        if not g.p.locator('#blk').count(): g.js("blockBox(CK.L.find(x=>x.span))")
+        c = g.p.locator('#blk button.fx:not([disabled])')
+        if i >= c.count(): g.p.keyboard.press('Escape'); break
+        c.nth(i).click(); g.wait(150); assert g.js("checks().filter(x=>x.lv==='bad').length") == 0, i; n += 1
+        g.js("CK.mute=1;hist(undo,redo)"); g.wait(100)
+    assert n >= 3
+    # une poutre posée sur une cloison est refusée, un poteau la sauve
+    g.js("P.floors[0].beams=[{id:'b',x1:1,y1:4,x2:5,y2:4,k:'ret',m:'ba',n:0}];CK.mute=1;changed()"); assert 'ne repose sur rien' in g.js("checks().map(x=>x.n).join('|')")
+    g.js("Object.assign(P.floors[0].beams[0],{p1:1,p2:1});CK.mute=1;changed()"); assert 'ne repose sur rien' not in g.js("checks().map(x=>x.n).join('|')")
+    # mur porteur d'un appartement
+    g.home(); g.js("kindOpen('appart',true)"); g.wait(300); g.js("select({k:'wall',id:F().walls[0].id});del()"); g.wait(100); assert 'porteur' in g.p.inner_text('#blk') and g.js('F().walls.length') == 10
+    g.p.locator('#blk button', has_text='avec une poutre').click(); g.wait(200); assert g.js('F().walls.length') == 9 and g.js('F().beams.length') == 1
+    # ouvertures
+    g.home(); g.js("newProject(HOUSES.ext[1]())"); g.wait(300); g.js("snap();F().ops.push({...F().ops[0],id:'x'});changed()"); g.p.wait_for_selector('#blk'); assert 'chevauchent' in g.p.inner_text('#blk')
+    g.p.locator('#blk button.fx').first.click(); g.wait(200); assert g.js("checks().filter(x=>x.lv==='bad').length") == 0
+    return g
+
+def modeles_solides(b):
+    g = Page(b)
+    for k in g.js("[...Object.keys(HOUSES),...Object.keys(KIND).filter(k=>KIND[k].tpl)]"):
+        r = g.js(f"(()=>{{HOUSES['{k}']?newProject(HOUSES['{k}'][1]()):kindOpen('{k}',true);return checks().filter(x=>['bad','todo'].includes(x.lv)).map(x=>x.n)}})()"); assert r == [], (k, r)
+    return g
+
+def dossier_plans(b):
+    g = Page(b); g.js("V3.hd=async()=>{const c=document.createElement('canvas');c.width=c.height=10;return c};0")
+    for k, mn in (('trad', 11), ('appart', 5), ('entre', 8)):
+        g.js(f"HOUSES['{k}']?newProject(HOUSES['{k}'][1]()):kindOpen('{k}',true)"); g.wait(200); g.js("DO.fmt='A4'")
+        n = g.js("pdfBlob().then(b=>b.text()).then(t=>(t.match(/\\/Type\\/Page\\//g)||[]).length)"); assert n >= mn, (k, n)
+    # cotes intérieures: la surface recalculée au nu des murs doit être celle de la pièce
+    assert g.js("(()=>{newProject(HOUSES.plain[1]());return A2.rooms.every(r=>{const N=netPoly(r,F());let a=0;N.forEach((p,i)=>{const q=N[(i+1)%N.length];a+=p.x*q.y-q.x*p.y});return Math.abs(Math.abs(a)/2-r.area)<.12})})()")
+    # dossier bloqué quand un point est impossible
+    g.js("newProject(HOUSES.trad[1]());P.floors[0].walls.forEach(w=>delete w.p);CK.mute=1;changed();step='out';inspector()"); g.button('Créer le dossier de plans (PDF)').click(); g.p.wait_for_selector('#ask'); assert 'bloqué' in g.p.inner_text('#ask') and 'brouillon' in g.p.inner_text('#ask')
+    return g
+
 def boite_a_idees(b):
     g = Page(b); g.button('Proposer une amélioration').click(); g.button('Envoyer').click(); g.wait(100); assert 'quelques mots' in g.p.inner_text('#idee') and g.reports == []
     g.p.fill('#itxt', 'Ajouter des rideaux & stores ?'); g.button('Envoyer').click(); g.wait(400); assert not g.p.locator('#idee').count()
@@ -291,7 +334,7 @@ def import_projet(b):
     send('abime.sh3d', b'pas un zip'); assert 'abîmée' in g.p.inner_text('#toast')
     return g
 
-TESTS = [reseaux, types_de_lieux, boite_a_idees, compte_par_mail, plan_construit_tout_seul, import_meuble, bibliotheque, import_projet, catalogue, corbeille_sans_compte, corbeille_avec_compte, compte, meubles, arrondis, murs_a_la_souris, aide_et_visite, plantages, confidentialite]
+TESTS = [grand_salon, modeles_solides, dossier_plans, reseaux, types_de_lieux, boite_a_idees, compte_par_mail, plan_construit_tout_seul, import_meuble, bibliotheque, import_projet, catalogue, corbeille_sans_compte, corbeille_avec_compte, compte, meubles, arrondis, murs_a_la_souris, aide_et_visite, plantages, confidentialite]
 with sync_playwright() as p:
     b = p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']); failed = 0
     for t in TESTS:
