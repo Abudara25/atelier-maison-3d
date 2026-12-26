@@ -330,6 +330,11 @@ def plan_cloisons_fines(b):
     z = g.js('sizeOf(F())'); assert abs(z['w'] - 8.6) < .15 and abs(z['h'] - 7.4) < .15, z
     assert g.js('F().walls.length') == 7, g.js('F().walls.length'); assert sorted(g.js('A2.rooms.map(r=>r.label&&r.label.name)'), key=str) == ['Chambre 1', 'Chambre 2', 'Cuisine', 'Salon'], g.js('A2.rooms.map(r=>r.label&&r.label.name)')
     assert g.js("F().ops.filter(o=>o.type==='win').length") == 3 and g.js("F().ops.filter(o=>o.type==='door').length") == 3, g.js('F().ops.map(o=>o.type)')
+    # relire l'image gardée sous le plan, puis noms devinés sans texte
+    g.js('F().labels=[];changed();inspector()'); g.button('Relire l’image de ce plan').click(); g.p.wait_for_function('F().labels.length===4', timeout=60000)
+    assert g.js("(()=>{const f={walls:[[0,0,6,0],[6,0,6,5],[6,5,0,5],[0,5,0,0],[0,3.6,6,3.6],[4.6,3.6,4.6,5]].map(a=>newWall(...a,.1)),ops:[],labels:[],items:[],h:2.5},W=f.walls;f.ops.push(newOp(W[0],'garage',3),...[.8,2,3.5].map(x=>newOp(W[4],'door',x)),newOp(W[5],'door',.7));TXT.infer(f);return f.labels.map(l=>l.name).sort().join()})()") == 'Couloir,Garage,WC'
+    # avis de nouvelle version
+    g.p.route('**/suivi.js', lambda r: r.fulfill(body="VER='9'", content_type='text/javascript')); g.js('NV.t=0;NV.see()'); g.p.wait_for_selector('#nv')
     assert 'surfaces écrites' in g.p.inner_text('body') and not g.p.locator('#blk').count() and g.outside == [], g.outside
     return g
 

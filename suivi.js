@@ -1,5 +1,5 @@
 // Signalement des plantages, sans donnée personnelle ni contenu de projet. Lecture dans la console Firebase, collection « erreurs ».
-const VER='2026-12-26b';
+const VER='2026-12-26c';
 const SV={n:0,seen:new Set,on:()=>LS.get('amd3-suivi',true),
  // retire adresses, textes entre guillemets et tout ce qui pourrait venir de l'utilisateur
  clean:s=>String(s||'').replace(/https?:\/\/[^\s)]+\//g,'').replace(/\?[^\s:)]*/g,'').replace(/(["'«`]).{12,}?(["'»`])/g,'"…"').replace(/\S+@\S+\.\S+/g,'…'),
@@ -15,3 +15,6 @@ const SV={n:0,seen:new Set,on:()=>LS.get('amd3-suivi',true),
 const trace=s=>String(s||'').split('\n').slice(1,4).join(' ');
 addEventListener('error',e=>{if(e.message&&e.filename?.startsWith(location.origin))SV.send(e.message,e.filename.split('/').pop()+':'+e.lineno+':'+e.colno+' '+trace(e.error?.stack))});
 addEventListener('unhandledrejection',e=>{const r=e.reason;if(r?.stack?.includes(location.origin))SV.send('promesse '+r.message,trace(r.stack))});
+// prévient quand une nouvelle version est en ligne, sans jamais recharger tout seul
+const NV={t:0,async see(){if(document.hidden||!navigator.onLine||Date.now()-NV.t<6e5||$('nv'))return;NV.t=Date.now();try{const m=(await(await fetch('suivi.js',{cache:'no-store'})).text()).match(/VER='([^']+)'/);if(m&&m[1]!==VER){const b=document.createElement('div');b.id='nv';b.setAttribute('role','status');const r=document.createElement('button'),x=document.createElement('button');r.textContent='Recharger';r.className='p';r.onclick=()=>location.reload();x.textContent='Plus tard';x.onclick=()=>b.remove();b.append('Une nouvelle version est en ligne. ',r,x);document.body.append(b)}}catch{}}};
+document.addEventListener('visibilitychange',()=>NV.see());setInterval(()=>NV.see(),9e5);
