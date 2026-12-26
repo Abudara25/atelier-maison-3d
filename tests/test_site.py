@@ -313,14 +313,15 @@ def dossier_plans(b):
     g.js("newProject(HOUSES.trad[1]());P.floors[0].walls.forEach(w=>delete w.p);CK.mute=1;changed();step='out';inspector()"); g.button('Créer le dossier de plans (PDF)').click(); g.p.wait_for_selector('#ask'); assert 'bloqué' in g.p.inner_text('#ask') and 'brouillon' in g.p.inner_text('#ask')
     return g
 
-CLOISONS = """()=>{const c=document.createElement('canvas');c.width=1000;c.height=900;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,1000,900);
+CLOISONS = """(garage)=>{const c=document.createElement('canvas');c.width=1000;c.height=900;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,1000,900);
  const plein=(x,y,w,h,f)=>{g.fillStyle=f;g.fillRect(x,y,w,h)},fin=(x,y,w,h)=>{plein(x,y,w,h,'#111');plein(x+2,y+2,w-4,h-4,'#bbb')};
  plein(60,60,860,28,'#555');plein(60,772,860,28,'#555');plein(60,60,28,740,'#555');plein(892,60,28,740,'#555');
  fin(440,88,10,302);fin(88,390,804,10);fin(600,400,10,372);
  for(const[x,y,w,h]of[[200,60,120,28],[600,60,120,28],[200,772,120,28]]){plein(x,y,w,h,'#fff');plein(x,y,w,2,'#111');plein(x,y+13,w,2,'#111');plein(x,y+26,w,2,'#111')}
  for(const[x,y,w,h]of[[340,388,82,14],[500,388,82,14],[598,500,14,82]])plein(x,y,w,h,'#fff');
  g.fillStyle='#222';g.textAlign='center';for(const[a,b,x,y]of[['Chambre 1','10,63 m²',250,220],['Chambre 2','13,35 m²',670,220],['Salon','19,05 m²',300,560],['Cuisine','10,49 m²',750,560]]){g.font='26px Arial,sans-serif';g.fillText(a,x,y);g.font='22px Arial,sans-serif';g.fillText(b,x,y+36)}
- return c.toDataURL('image/png').split(',')[1]}"""
+ if(garage){g.fillStyle='#fff';g.fillRect(110,770,380,32);g.fillStyle='#111';g.fillRect(110,797,380,2)}
+ return c.toDataURL(garage?'image/jpeg':'image/png',.75).split(',')[1]}"""
 
 def plan_cloisons_fines(b):
     # murs extérieurs épais, cloisons fines, surfaces écrites: un pixel vaut 1 cm
@@ -330,6 +331,11 @@ def plan_cloisons_fines(b):
     z = g.js('sizeOf(F())'); assert abs(z['w'] - 8.6) < .15 and abs(z['h'] - 7.4) < .15, z
     assert g.js('F().walls.length') == 7, g.js('F().walls.length'); assert sorted(g.js('A2.rooms.map(r=>r.label&&r.label.name)'), key=str) == ['Chambre 1', 'Chambre 2', 'Cuisine', 'Salon'], g.js('A2.rooms.map(r=>r.label&&r.label.name)')
     assert g.js("F().ops.filter(o=>o.type==='win').length") == 3 and g.js("F().ops.filter(o=>o.type==='door').length") == 3, g.js('F().ops.map(o=>o.type)')
+    # grande porte de garage, seulement un trait fin entre deux bouts de mur, image compressée
+    q = Page(b); img = base64.b64decode(q.p.evaluate(CLOISONS, True))
+    with q.p.expect_file_chooser() as fc: q.p.click('#goplan')
+    fc.value.set_files({'name': 'plan.jpg', 'mimeType': 'image/jpeg', 'buffer': img}); q.p.wait_for_function('F().walls.length>0', timeout=90000); q.wait(500)
+    assert sorted(q.js('A2.rooms.map(r=>r.label&&r.label.name)'), key=str) == ['Chambre 1', 'Chambre 2', 'Cuisine', 'Salon'], q.js('A2.rooms.map(r=>[r.label&&r.label.name,r.area])'); assert q.js("F().ops.some(o=>o.w>3)"), q.js('F().ops.map(o=>[o.type,o.w])')
     # relire l'image gardée sous le plan, puis noms devinés sans texte
     g.js('F().labels=[];changed();inspector()'); g.button('Relire l’image de ce plan').click(); g.p.wait_for_function('F().labels.length===4', timeout=60000)
     assert g.js("(()=>{const f={walls:[[0,0,6,0],[6,0,6,5],[6,5,0,5],[0,5,0,0],[0,3.6,6,3.6],[4.6,3.6,4.6,5]].map(a=>newWall(...a,.1)),ops:[],labels:[],items:[],h:2.5},W=f.walls;f.ops.push(newOp(W[0],'garage',3),...[.8,2,3.5].map(x=>newOp(W[4],'door',x)),newOp(W[5],'door',.7));TXT.infer(f);return f.labels.map(l=>l.name).sort().join()})()") == 'Couloir,Garage,WC'
